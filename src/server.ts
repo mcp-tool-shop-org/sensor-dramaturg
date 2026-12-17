@@ -39,6 +39,7 @@ import {
   CONFIDENTIAL_TAG_KEYS,
   NEXUS_DOMAINS,
   NEXUS_EDGE_PREDICATES,
+  NEXUS_VISIBILITY_TIERS,
   type ConfidentialTagKey,
   type NexusDomain,
   type NexusEdgeInput,
@@ -88,6 +89,7 @@ export interface CreateSensorDramaturgServerOptions {
 const DomainEnum = z.enum(['rpg', 'marketing', 'cinematic', 'screenplay']);
 const NexusDomainEnum = z.enum(NEXUS_DOMAINS);
 const NexusPredicateEnum = z.enum(NEXUS_EDGE_PREDICATES);
+const NexusVisibilityTierEnum = z.enum(NEXUS_VISIBILITY_TIERS);
 const ConfidentialTagEnum = z.enum(CONFIDENTIAL_TAG_KEYS);
 
 const SubgraphFrameSchema = z
@@ -185,6 +187,7 @@ const CanonBundleSchema = z.object({
         polarity: z.enum(['must', 'must_not', 'prefer']),
         statement: z.string().min(1),
         weight: z.number().min(0).max(5).optional(),
+        prohibitedTerms: z.array(z.string().min(1)).max(32).optional(),
       }),
     )
     .min(1),
@@ -201,6 +204,7 @@ const NexusNodeSchema = z.object({
   sourceTag: z
     .union([z.literal('public'), ConfidentialTagEnum])
     .optional(),
+  visibilityTier: NexusVisibilityTierEnum.optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
@@ -616,6 +620,18 @@ export function createSensorDramaturgServer(
         castOverrides: z.record(z.string(), z.string()).optional(),
         baseTempoBpm: z.number().min(40).max(200).optional(),
         energyMultiplier: z.number().min(0.6).max(1.6).optional(),
+        shotBudgets: z
+          .array(
+            z.object({
+              frameId: z.string().min(1),
+              shotId: z.string().min(1).optional(),
+              parentSequenceId: z.string().min(1).optional(),
+              targetDomain: DomainEnum.optional(),
+              budgetSeconds: z.number().positive(),
+            }),
+          )
+          .max(50)
+          .optional(),
       }),
       outputSchema: GenericOutputSchema,
       annotations: {
@@ -626,12 +642,13 @@ export function createSensorDramaturgServer(
         openWorldHint: false,
       },
     },
-    async ({ subgraph, castOverrides, baseTempoBpm, energyMultiplier }) => {
+    async ({ subgraph, castOverrides, baseTempoBpm, energyMultiplier, shotBudgets }) => {
       try {
         const res = generateDramaturgTableRead(subgraph as unknown as InspectedSubgraphInput, {
           castOverrides,
           baseTempoBpm,
           energyMultiplier,
+          shotBudgets,
         });
         return okResponse({ ...res });
       } catch (err) {
@@ -648,6 +665,7 @@ export function createSensorDramaturgServer(
       description:
         'Index Storyboard OS subgraphs, World Forge zones/entities, Marketing proof artifacts, and Taste Engine canon rules into `<workspace>/.dramaturg-nexus/nexus.sqlite` (FTS5 + 768-d RRF + SHA-256 `NexusReceipt` ledger + cross-domain contradiction audit). Requires `--workspace` and `--allow-write` unless `dryRun: true`.',
       inputSchema: z.object({
+        artifactPaths: z.array(z.string().min(1).max(260)).max(32).optional(),
         subgraph: InspectedSubgraphSchema.optional(),
         canonBundle: CanonBundleSchema.optional(),
         nodes: z.array(NexusNodeSchema).max(500).optional(),
@@ -664,7 +682,7 @@ export function createSensorDramaturgServer(
         openWorldHint: cloudEmbed,
       },
     },
-    async ({ subgraph, canonBundle, nodes, edges, sourceDigest, dryRun }) => {
+    async ({ artifactPaths, subgraph, canonBundle, nodes, edges, sourceDigest, dryRun }) => {
       try {
         const session = getDramaturgSession();
         const sandbox = resolveSandbox();
@@ -673,6 +691,7 @@ export function createSensorDramaturgServer(
         });
         const res = await ingestIntoNexus({
           sandbox,
+          artifactPaths,
           subgraph: subgraph as unknown as InspectedSubgraphInput | undefined,
           canonBundle: (canonBundle as TasteCanonBundle | undefined) ?? session.canonBundle,
           nodes: nodes as NexusNodeInput[] | undefined,

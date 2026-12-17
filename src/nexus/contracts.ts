@@ -3,13 +3,15 @@
 
 // ─── @mcptoolshop/sensor-dramaturg — src/nexus/contracts.ts ──────────────────
 //
-// Cross-Domain Dramaturg Nexus contracts (v0.2.0):
+// Cross-Domain Dramaturg Nexus contracts (v0.3.0):
 //   - 6 studio domains (`rpg`, `marketing`, `cinematic`, `screenplay`,
 //     `world-forge`, `canon`)
-//   - 7 typed cross-domain edge predicates
-//   - 4 confidential spoiler / embargo tag keys enforced at SQL pre-filter and
-//     outbound cloud Confidentiality Gate boundaries
-//   - `@mcptoolshop/db-cluster`-compatible SHA-256 `NexusReceipt` ledger
+//   - Cross-domain edge predicates (7 canonical + 7 stateful relational aliases)
+//   - 4-tier `visibility_tier` (`public_safe`, `internal_production`,
+//     `spoiler_author_only`, `nda_confidential`) + 4 confidential tag keys
+//     enforced at SQL pre-filter and Outbound Confidentiality Gate boundaries
+//   - Binary Merkle-rooted SHA-256 `NexusReceipt` ledger (`merkleRootSha256`)
+//   - Stateful 3-chain cross-domain contradiction contracts
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -32,9 +34,25 @@ export const NEXUS_EDGE_PREDICATES = [
   'PROMOTES_BEAT_IN_TOUCHPOINT',
   'BACKS_CLAIM_WITH_EVIDENCE',
   'GOVERNED_BY_CANON_RULE',
+  'mutates_state',
+  'requires_state',
+  'depicts_entity',
+  'adapts_beat',
+  'claims_evidence',
+  'governed_by_canon',
+  'contradicts_domain',
 ] as const;
 
 export type NexusEdgePredicate = (typeof NEXUS_EDGE_PREDICATES)[number];
+
+export const NEXUS_VISIBILITY_TIERS = [
+  'public_safe',
+  'internal_production',
+  'spoiler_author_only',
+  'nda_confidential',
+] as const;
+
+export type NexusVisibilityTier = (typeof NEXUS_VISIBILITY_TIERS)[number];
 
 export const CONFIDENTIAL_TAG_KEYS = [
   'rpg:authorOnlyNotes',
@@ -47,6 +65,13 @@ export type ConfidentialTagKey = (typeof CONFIDENTIAL_TAG_KEYS)[number];
 
 export type NexusSourceTag = 'public' | ConfidentialTagKey;
 
+export interface NexusStateFact {
+  readonly nodeId: string;
+  readonly op: 'mutates' | 'requires';
+  readonly stateKey: string;
+  readonly stateValue: string;
+}
+
 export interface NexusNodeInput {
   readonly nodeId: string;
   readonly domain: NexusDomain;
@@ -56,6 +81,7 @@ export interface NexusNodeInput {
   readonly summary: string;
   readonly bodyText?: string;
   readonly sourceTag?: NexusSourceTag;
+  readonly visibilityTier?: NexusVisibilityTier;
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
@@ -68,11 +94,18 @@ export interface NexusEdgeInput {
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
+export interface NexusArtifactDigest {
+  readonly posixPath: string;
+  readonly contentSha256: string;
+}
+
 export interface NexusReceipt {
   readonly receiptId: string;
   readonly ingestedAt: string;
   readonly sourceDigest: string;
   readonly bundleSha256: string;
+  readonly merkleRootSha256: string;
+  readonly artifactDigests: readonly NexusArtifactDigest[];
   readonly nodeCount: number;
   readonly edgeCount: number;
   readonly embedderId: string;
@@ -82,7 +115,10 @@ export type NexusContradictionKind =
   | 'dead_or_absent_speaker'
   | 'unbacked_marketing_claim'
   | 'spoiler_boundary_collision'
-  | 'zone_continuity_mismatch';
+  | 'zone_continuity_mismatch'
+  | 'STATE_LIFECYCLE_DEADLOCK'
+  | 'PROP_STATE_CONFLICT'
+  | 'UNBACKED_CLAIM_NDA_COLLISION';
 
 export interface NexusContradiction {
   readonly contradictionId: string;
@@ -99,6 +135,7 @@ export interface PersonaNexusOverlay {
   readonly domainBoosts: Readonly<Record<NexusDomain, number>>;
   readonly preferredPredicates: readonly NexusEdgePredicate[];
   readonly forbiddenSources: readonly ConfidentialTagKey[];
+  readonly allowedVisibilityTiers: readonly NexusVisibilityTier[];
 }
 
 export interface NexusQueryHit {
@@ -109,6 +146,7 @@ export interface NexusQueryHit {
   readonly title: string;
   readonly summary: string;
   readonly sourceTag: NexusSourceTag;
+  readonly visibilityTier: NexusVisibilityTier;
   readonly rrfScore: number;
   readonly lexicalRank: number | null;
   readonly semanticRank: number | null;
@@ -126,6 +164,7 @@ export interface NexusQueryResult {
   readonly query: string;
   readonly personaId: string | null;
   readonly appliedForbiddenSources: readonly ConfidentialTagKey[];
+  readonly allowedVisibilityTiers: readonly NexusVisibilityTier[];
   readonly retrievalMode: 'hybrid-rrf' | 'lexical-fallback' | 'empty';
   readonly embedderId: string;
   readonly advisories: readonly string[];
@@ -140,6 +179,7 @@ export interface NexusIngestResult {
   readonly ingestedNodes: number;
   readonly ingestedEdges: number;
   readonly embeddedVectors: number;
+  readonly dbSizeBytes: number;
   readonly contradictions: readonly NexusContradiction[];
   readonly advisories: readonly string[];
 }

@@ -1,0 +1,169 @@
+{
+  "id": "saltglass-world",
+  "name": "Mirewatch Harbor & Abbey Heights",
+  "schemaVersion": "1.1.0",
+  "editorVersion": "5.3.0",
+  "map": {
+    "width": 64,
+    "height": 64,
+    "tileSizeMeters": 2,
+    "projection": "2.5D-stratum"
+  },
+  "zones": [
+    {
+      "id": "mirewatch_docks",
+      "name": "Mirewatch Harbor Quays",
+      "description": "Timber customs piers and drydock warehouses at sea level.",
+      "visibility_tier": "public_safe",
+      "districtId": "harbor_ward",
+      "elevationMinMeters": 0,
+      "elevationMaxMeters": 4,
+      "requiredFlags": []
+    },
+    {
+      "id": "smuggler_sluice",
+      "name": "Smuggler Culvert & Gear Chamber",
+      "description": "Masonry drainage tunnels linking lower harbor locks to abbey cliff.",
+      "visibility_tier": "public_safe",
+      "districtId": "harbor_ward",
+      "elevationMinMeters": 4,
+      "elevationMaxMeters": 16,
+      "requiredFlags": []
+    },
+    {
+      "id": "flooded_belfry",
+      "name": "Flooded Belfry Sanctuary",
+      "description": "Upper Flooded Belfry housing Saltglass Bell gallery.",
+      "visibility_tier": "public_safe",
+      "districtId": "abbey_heights",
+      "elevationMinMeters": 18,
+      "elevationMaxMeters": 28,
+      "requiredFlags": [
+        "flag:sluice_unlocked=true"
+      ]
+    }
+  ],
+  "districts": [
+    {
+      "id": "harbor_ward",
+      "name": "Lower Harbor Ward",
+      "description": "Commercial quays, customs tollhouse, and drydock storage.",
+      "visibility_tier": "public_safe"
+    },
+    {
+      "id": "abbey_heights",
+      "name": "Upper Abbey Heights",
+      "description": "Fortified cliffside cloister and storm-watch sanctuary.",
+      "visibility_tier": "public_safe"
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "saltglass_bell",
+      "name": "The Great Carillon",
+      "description": "Ancient spun-bronze acoustic resonator suspended above stone gallery.",
+      "zoneId": "flooded_belfry",
+      "visibility_tier": "public_safe"
+    }
+  ],
+  "entityPlacements": [
+    {
+      "entityId": "abbess_morwen",
+      "name": "Prelate of Mirewatch",
+      "role": "npc",
+      "zoneId": "flooded_belfry",
+      "visibility_tier": "internal_production",
+      "stats": {
+        "resolve": 16,
+        "authority": 18,
+        "vitality": 12
+      },
+      "resources": {
+        "hp": 48,
+        "composure": 30
+      }
+    },
+    {
+      "entityId": "warden_vayne",
+      "name": "Harbor Customs Warden",
+      "role": "npc",
+      "zoneId": "mirewatch_docks",
+      "visibility_tier": "internal_production",
+      "stats": {
+        "resolve": 14,
+        "tactics": 15,
+        "vitality": 16
+      },
+      "resources": {
+        "hp": 62,
+        "composure": 24
+      }
+    },
+    {
+      "entityId": "auditor_lin",
+      "name": "Civic Tide Auditor",
+      "role": "npc",
+      "zoneId": "smuggler_sluice",
+      "visibility_tier": "internal_production",
+      "stats": {
+        "perception": 18,
+        "archiveLore": 17,
+        "vitality": 10
+      },
+      "resources": {
+        "hp": 36,
+        "composure": 28
+      }
+    },
+    {
+      "entityId": "brine_revenant",
+      "name": "Drowned Culvert Sentinel",
+      "role": "enemy",
+      "zoneId": "smuggler_sluice",
+      "visibility_tier": "internal_production",
+      "stats": {
+        "ferocity": 16,
+        "carapace": 14,
+        "vitality": 18
+      },
+      "resources": {
+        "hp": 80,
+        "stagger": 20
+      }
+    }
+  ],
+  "itemPlacements": [
+    {
+      "itemId": "saltglass_clapper",
+      "name": "Resonant Bronze Striker",
+      "description": "Heavy tuned striker assembly required to sound upper carillon.",
+      "zoneId": "flooded_belfry",
+      "visibility_tier": "public_safe"
+    },
+    {
+      "itemId": "tide_ledger",
+      "name": "Mirewatch Flood-Tithe Charter",
+      "description": "Wax-sealed parchment recording historical ward flood diversions.",
+      "zoneId": "smuggler_sluice",
+      "visibility_tier": "internal_production"
+    }
+  ],
+  "gates": [
+    {
+      "gateId": "sluice_gate",
+      "name": "Upper Culvert Sluice Lock",
+      "fromZoneId": "smuggler_sluice",
+      "toZoneId": "flooded_belfry",
+      "requiresFlag": "flag:sluice_unlocked=true",
+      "visibility_tier": "internal_production"
+    },
+    {
+      "gateId": "abbey_gate",
+      "name": "Quay Customs Wicket",
+      "fromZoneId": "mirewatch_docks",
+      "toZoneId": "smuggler_sluice",
+      "requiresFlag": "flag:harbor_toll_paid=true",
+      "visibility_tier": "internal_production"
+    }
+  ]
+}

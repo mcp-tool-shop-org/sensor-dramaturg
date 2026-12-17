@@ -18,10 +18,21 @@
 import type { InspectedSubgraphInput } from '../contracts/boundary.js';
 import { CONFIDENTIAL_TAG_KEYS, type ConfidentialTagKey } from '../nexus/contracts.js';
 import { getPersonaNexusOverlay } from '../nexus/overlays.js';
+import {
+  foldTextForConfidentialityLinear,
+  inspectStructuredProvenanceLinear,
+  matchFoldedConfidentialMarkers,
+  type ConfidentialityCode,
+} from './confidentialityNormalizer.js';
+
+export type { ConfidentialityCode };
 
 export interface ConfidentialityVerdict {
   readonly allowed: boolean;
   readonly triggers: readonly string[];
+  readonly confidentialityCode?: ConfidentialityCode;
+  readonly codes?: readonly ConfidentialityCode[];
+  readonly elapsedMs?: number;
 }
 
 export function isConfidentialCloudOverrideEnabled(): boolean {
@@ -86,29 +97,31 @@ function isEmailChar(code: number): boolean {
   );
 }
 
-/** Linear O(N) email detector without regular expressions. */
+/** Linear O(N) email detector without regular expressions (SIMD `indexOf('@')` jump). */
 export function containsEmailAddressLinear(text: string): boolean {
   const len = text.length;
-  for (let i = 1; i < len - 3; i++) {
-    if (text.charCodeAt(i) !== 64) continue; // '@'
+  let i = text.indexOf('@', 1);
+  while (i !== -1 && i < len - 3) {
     let left = i - 1;
     while (left >= 0 && isEmailChar(text.charCodeAt(left))) {
       left -= 1;
     }
     const localLen = i - 1 - left;
-    if (localLen < 1 || localLen > 64) continue;
-
-    let right = i + 1;
-    let dotPos = -1;
-    while (right < len && isEmailChar(text.charCodeAt(right))) {
-      if (text.charCodeAt(right) === 46) dotPos = right;
-      right += 1;
+    if (localLen >= 1 && localLen <= 64) {
+      let right = i + 1;
+      let dotPos = -1;
+      while (right < len && isEmailChar(text.charCodeAt(right))) {
+        if (text.charCodeAt(right) === 46) dotPos = right;
+        right += 1;
+      }
+      const domainLen = right - (i + 1);
+      if (domainLen >= 4 && dotPos > i + 1 && right - 1 - dotPos >= 2) {
+        return true;
+      }
+      i = text.indexOf('@', right);
+    } else {
+      i = text.indexOf('@', i + 1);
     }
-    const domainLen = right - (i + 1);
-    if (domainLen >= 4 && dotPos > i + 1 && right - 1 - dotPos >= 2) {
-      return true;
-    }
-    i = right;
   }
   return false;
 }
@@ -154,44 +167,74 @@ export function containsSecretPrefixLinear(text: string): string | null {
 }
 
 /**
- * Inspect an outbound payload (string or structured object) in O(N) time before
- * sending it to Google Gemini (`neon`) or Google Colab (`colab`).
+ * Inspect an outbound payload (string or structured object) in linear O(N) time
+ * (6-stage zero-width/bidi strip, Cyrillic/Greek confusable LUT fold, context-bounded
+ * leetspeak token fold, metadata provenance walk, secret prefix scan, and PII check)
+ * before sending any bytes to Google Gemini (`neon`) or Google Colab (`colab`).
  */
 export function checkOutboundConfidentiality(payload: unknown): ConfidentialityVerdict {
+  const t0 = performance.now();
   if (isConfidentialCloudOverrideEnabled()) {
-    return { allowed: true, triggers: [] };
+    return {
+      allowed: true,
+      triggers: [],
+      codes: [],
+      elapsedMs: Number((performance.now() - t0).toFixed(3)),
+    };
   }
 
-  const serialized =
-    typeof payload === 'string' ? payload : JSON.stringify(payload ?? '');
-  const triggers: string[] = [];
+  const prov = inspectStructuredProvenanceLinear(payload);
+  const triggers: string[] = [...prov.triggers];
+  const codeList: ConfidentialityCode[] = [...prov.codes];
+
+  const addCode = (c: ConfidentialityCode): void => {
+    if (!codeList.includes(c)) codeList.push(c);
+  };
+  const addTrigger = (t: string): void => {
+    if (!triggers.includes(t)) triggers.push(t);
+  };
+
+  const combinedRaw = prov.textLeaves.join('\n');
 
   for (const tag of CONFIDENTIAL_TAG_KEYS) {
-    if (serialized.includes(tag)) {
-      triggers.push(`tag:${tag}`);
+    if (combinedRaw.includes(tag)) {
+      addTrigger(`tag:${tag}`);
+      addCode('CONFIDENTIAL_SPOILER_FIELD');
     }
   }
 
-  const upper = serialized.toUpperCase();
-  if (
-    upper.includes('EMBARGO UNTIL') ||
-    upper.includes('CONFIDENTIAL_DO_NOT_SHARE') ||
-    upper.includes('NDA LOCKED')
-  ) {
-    triggers.push('marker:embargo_or_nda');
+  const folded = foldTextForConfidentialityLinear(combinedRaw);
+  const markerHits = matchFoldedConfidentialMarkers(folded);
+  for (const t of markerHits.triggers) {
+    addTrigger(t);
+  }
+  for (const c of markerHits.matchedCodes) {
+    addCode(c);
   }
 
-  const secretHit = containsSecretPrefixLinear(serialized);
+  const secretHit = containsSecretPrefixLinear(combinedRaw);
   if (secretHit) {
-    triggers.push(secretHit);
+    addTrigger(secretHit);
+    addCode('SECRET_DETECTED');
   }
 
-  if (containsEmailAddressLinear(serialized)) {
-    triggers.push('pii:email_address');
+  if (containsEmailAddressLinear(combinedRaw)) {
+    addTrigger('pii:email_address');
+    addCode('PII_DETECTED');
   }
+
+  // Prioritize HOMOGLYPH_CONFIDENTIAL_MATCH when obfuscation was detected on a marker
+  const primaryCode: ConfidentialityCode | undefined = codeList.includes(
+    'HOMOGLYPH_CONFIDENTIAL_MATCH',
+  )
+    ? 'HOMOGLYPH_CONFIDENTIAL_MATCH'
+    : codeList[0];
 
   return {
     allowed: triggers.length === 0,
     triggers,
+    ...(primaryCode ? { confidentialityCode: primaryCode } : {}),
+    codes: codeList,
+    elapsedMs: Number((performance.now() - t0).toFixed(3)),
   };
 }

@@ -23,6 +23,8 @@ import type {
   DramaturgPatchOperation,
   InspectedSubgraphInput,
   MinimalSubgraphConnection,
+  PreBwsVetoCode,
+  VetoedVariantRecord,
 } from '../contracts/boundary.js';
 import { buildExistingEvidenceSet } from '../evidence/sanitizePitch.js';
 import { checkOutboundConfidentiality } from '../providers/confidentiality.js';
@@ -46,6 +48,7 @@ export interface TasteCanonRule {
   readonly polarity: 'must' | 'must_not' | 'prefer';
   readonly statement: string;
   readonly weight?: number;
+  readonly prohibitedTerms?: readonly string[];
 }
 
 export interface TasteCanonBundle {
@@ -124,25 +127,179 @@ export function buildDefaultCanonBundle(domainId: DramaturgDomain): TasteCanonBu
   };
 }
 
+/** Extract all lowercased quoted taboo phrases and `prohibitedTerms` from a `must_not` rule in linear time. */
+export function extractRuleProhibitedTerms(rule: TasteCanonRule): string[] {
+  if (rule.polarity !== 'must_not') return [];
+  const terms: string[] = [];
+  if (Array.isArray(rule.prohibitedTerms)) {
+    for (const raw of rule.prohibitedTerms) {
+      if (typeof raw === 'string') {
+        const clean = raw.trim().toLowerCase();
+        if (clean.length >= 2 && !terms.includes(clean)) {
+          terms.push(clean);
+        }
+      }
+    }
+  }
+  const stmt = rule.statement;
+  let cursor = 0;
+  while (cursor < stmt.length) {
+    const firstQuote = stmt.indexOf('"', cursor);
+    if (firstQuote === -1) break;
+    const secondQuote = stmt.indexOf('"', firstQuote + 1);
+    if (secondQuote === -1) break;
+    if (secondQuote > firstQuote + 2 && secondQuote - firstQuote <= 48) {
+      const phrase = stmt.slice(firstQuote + 1, secondQuote).trim().toLowerCase();
+      if (phrase.length >= 2 && !terms.includes(phrase)) {
+        terms.push(phrase);
+      }
+    }
+    cursor = secondQuote + 1;
+  }
+  return terms;
+}
+
 /** Extract lowercased quoted taboo phrases from `must_not` rules in linear time. */
 export function extractMustNotTaboos(bundle: TasteCanonBundle | null | undefined): string[] {
   if (!bundle) return [];
   const taboos: string[] = [];
   for (const rule of bundle.rules) {
-    if (rule.polarity !== 'must_not') continue;
-    const stmt = rule.statement;
-    const firstQuote = stmt.indexOf('"');
-    if (firstQuote !== -1) {
-      const secondQuote = stmt.indexOf('"', firstQuote + 1);
-      if (secondQuote > firstQuote + 2 && secondQuote - firstQuote <= 42) {
-        const phrase = stmt.slice(firstQuote + 1, secondQuote).trim().toLowerCase();
-        if (phrase.length >= 3 && !taboos.includes(phrase)) {
-          taboos.push(phrase);
-        }
-      }
+    for (const term of extractRuleProhibitedTerms(rule)) {
+      if (!taboos.includes(term)) taboos.push(term);
     }
   }
   return taboos;
+}
+
+const RPG_TABLETOP_DRIFT_TERMS: readonly string[] = [
+  'd20',
+  'saving throw',
+  'armor class',
+  'roll initiative',
+  'hit dice',
+];
+
+function containsWordOrPhraseLinear(haystackLower: string, termLower: string): boolean {
+  if (termLower.includes(' ') || termLower.includes('_') || termLower.includes(':') || termLower.includes('-')) {
+    return haystackLower.includes(termLower);
+  }
+  let idx = haystackLower.indexOf(termLower);
+  while (idx !== -1) {
+    const before = idx === 0 ? 32 : haystackLower.charCodeAt(idx - 1);
+    const afterPos = idx + termLower.length;
+    const after = afterPos >= haystackLower.length ? 32 : haystackLower.charCodeAt(afterPos);
+    const beforeAlnum =
+      (before >= 97 && before <= 122) || (before >= 48 && before <= 57);
+    const afterAlnum =
+      (after >= 97 && after <= 122) || (after >= 48 && after <= 57);
+    if (!beforeAlnum && !afterAlnum) return true;
+    idx = haystackLower.indexOf(termLower, idx + termLower.length);
+  }
+  return false;
+}
+
+/**
+ * Pre-BWS Shadow-Subgraph & Raw Candidate Validator:
+ * Runs BEFORE C2 string truncation and BEFORE `rankVariantsWithActiveBws`
+ * (`0` BWS / Gemini Decisions API calls burned on vetoed decoys).
+ */
+export async function validateRawCandidatePreBws(params: {
+  readonly subgraph: InspectedSubgraphInput;
+  readonly variantId: string;
+  readonly label?: string;
+  readonly operations: readonly DramaturgPatchOperation[];
+  readonly canonBundle?: TasteCanonBundle | null;
+  readonly baselineBlockerKeys?: ReadonlySet<string>;
+}): Promise<VetoedVariantRecord | null> {
+  const codes: PreBwsVetoCode[] = [];
+  const ruleIds: string[] = [];
+  const explanations: string[] = [];
+
+  const addCode = (c: PreBwsVetoCode): void => {
+    if (!codes.includes(c)) codes.push(c);
+  };
+  const addRule = (r: string): void => {
+    if (!ruleIds.includes(r)) ruleIds.push(r);
+  };
+
+  // 1. Raw Feature Pass C2 card-prose check BEFORE clamping
+  for (const op of params.operations) {
+    if (op.op === 'add_frame') {
+      const t = op.frame.title ?? '';
+      const s = op.frame.summary ?? '';
+      const beatLine =
+        typeof op.frame.content?.cardBeatLine === 'string'
+          ? op.frame.content.cardBeatLine
+          : typeof op.frame.content?.beatLine === 'string'
+            ? op.frame.content.beatLine
+            : '';
+      if (
+        t.length > 80 ||
+        t.includes('\n') ||
+        s.length > 140 ||
+        s.includes('\n') ||
+        beatLine.length > 120 ||
+        beatLine.includes('\n')
+      ) {
+        addCode('C2_CARD_PROSE_VIOLATION');
+        explanations.push(
+          `Frame "${op.frame.id}" exceeds Feature Pass C2 glanceable card prose caps (title=${t.length}/80, summary=${s.length}/140, beatLine=${beatLine.length}/120).`,
+        );
+      }
+    } else if (op.op === 'update_frame_meta') {
+      const t = op.title ?? '';
+      const s = op.summary ?? '';
+      if (t.length > 80 || t.includes('\n') || s.length > 140 || s.includes('\n')) {
+        addCode('C2_CARD_PROSE_VIOLATION');
+        explanations.push(
+          `Frame "${op.frameId}" meta update exceeds Feature Pass C2 glanceable card prose caps.`,
+        );
+      }
+    }
+  }
+
+  // 2. RPG Tabletop Drift check (`D20`, `saving throw`, etc.)
+  const rawOpsBlob = `${params.label ?? ''} ${JSON.stringify(params.operations)}`.toLowerCase();
+  if (params.subgraph.domainId === 'rpg') {
+    for (const driftTerm of RPG_TABLETOP_DRIFT_TERMS) {
+      if (containsWordOrPhraseLinear(rawOpsBlob, driftTerm)) {
+        addCode('TABLETOP_DRIFT_TERM');
+        explanations.push(
+          `Candidate "${params.variantId}" introduces prohibited tabletop mechanics drift term "${driftTerm}".`,
+        );
+        break;
+      }
+    }
+  }
+
+  // 3. Shadow-subgraph Taste Engine `must_not` hard-veto
+  if (params.canonBundle) {
+    const shadow = applyPatchOperationsToShadowSubgraph(params.subgraph, params.operations);
+    const check = await evaluateCanonCheck4D(shadow, {
+      canonBundle: params.canonBundle,
+      skipCloudDecisions: true,
+    });
+    const baseSet = params.baselineBlockerKeys ?? new Set<string>();
+    for (const v of check.violations) {
+      if (
+        v.severity === 'blocker' &&
+        v.violationId.startsWith('viol-taboo-') &&
+        !baseSet.has(v.violationId)
+      ) {
+        addCode('CANON_MUST_NOT_VIOLATION');
+        addRule(v.ruleId);
+        explanations.push(v.driftExplanation);
+      }
+    }
+  }
+
+  if (codes.length === 0) return null;
+  return {
+    variantId: params.variantId,
+    codes,
+    ruleIds,
+    explanations,
+  };
 }
 
 /** Simulate a variant's operations on an isolated shadow copy of `InspectedSubgraphInput` (never mutates caller state). */
@@ -366,16 +523,11 @@ export async function evaluateCanonCheck4D(
 
   for (const rule of bundle.rules) {
     if (rule.polarity === 'must_not') {
-      const firstQ = rule.statement.indexOf('"');
-      const secondQ = firstQ !== -1 ? rule.statement.indexOf('"', firstQ + 1) : -1;
-      const taboo =
-        firstQ !== -1 && secondQ > firstQ + 2 && secondQ - firstQ <= 42
-          ? rule.statement.slice(firstQ + 1, secondQ).toLowerCase()
-          : null;
-      if (taboo) {
+      const terms = extractRuleProhibitedTerms(rule);
+      for (const taboo of terms) {
         for (const frame of frames) {
           const blob = `${frame.title} ${frame.summary} ${JSON.stringify(frame.content ?? {})}`.toLowerCase();
-          if (blob.includes(taboo)) {
+          if (containsWordOrPhraseLinear(blob, taboo)) {
             doctrinePenalty += 25;
             rawViolations.push({
               violationId: `viol-taboo-${rule.ruleId}-${frame.id}`,

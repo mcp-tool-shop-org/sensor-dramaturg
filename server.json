@@ -7,12 +7,12 @@
     "url": "https://github.com/mcp-tool-shop-org/sensor-dramaturg",
     "source": "github"
   },
-  "version": "0.2.0",
+  "version": "0.3.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@mcptoolshop/sensor-dramaturg",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "transport": {
         "type": "stdio"
       }

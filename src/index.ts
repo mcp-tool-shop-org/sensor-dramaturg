@@ -23,6 +23,9 @@ export type {
   DramaturgPunchUpOutput,
   MotifOccurrence,
   DramaturgMotifTrackOutput,
+  PreBwsVetoCode,
+  VetoedVariantRecord,
+  PairwiseJaccardRecord,
 } from './contracts/boundary.js';
 
 export {
@@ -49,8 +52,15 @@ export {
   runSixStageSafetyGate,
 } from './safety.js';
 
-export { rankVariantsWithBws, rankVariantsWithActiveBws } from './bws.js';
-export type { BwsVariantScore, BwsRankingResult } from './bws.js';
+export {
+  computeCanonicalVariantFeatureSet,
+  jaccardSimilarityAndDistance,
+  computePairwiseJaccardMatrix,
+  scoreExplicitBwsTuples,
+  rankVariantsWithBws,
+  rankVariantsWithActiveBws,
+} from './bws.js';
+export type { BwsTupleVote, BwsVariantScore, BwsRankingResult } from './bws.js';
 
 export {
   buildExistingEvidenceSet,
@@ -93,7 +103,16 @@ export {
   containsSecretPrefixLinear,
   checkOutboundConfidentiality,
 } from './providers/confidentiality.js';
-export type { ConfidentialityVerdict } from './providers/confidentiality.js';
+export type { ConfidentialityVerdict, ConfidentialityCode } from './providers/confidentiality.js';
+export {
+  foldTextForConfidentialityLinear,
+  inspectStructuredProvenanceLinear,
+  matchFoldedConfidentialMarkers,
+} from './providers/confidentialityNormalizer.js';
+export type {
+  FoldedTextResult,
+  ProvenanceScanFindings,
+} from './providers/confidentialityNormalizer.js';
 
 export {
   DEFAULT_GEMINI_BASE_URL,
@@ -179,11 +198,15 @@ export type {
 export {
   NEXUS_DOMAINS,
   NEXUS_EDGE_PREDICATES,
+  NEXUS_VISIBILITY_TIERS,
   CONFIDENTIAL_TAG_KEYS,
 } from './nexus/contracts.js';
 export type {
   NexusDomain,
   NexusEdgePredicate,
+  NexusVisibilityTier,
+  NexusStateFact,
+  NexusArtifactDigest,
   ConfidentialTagKey,
   NexusSourceTag,
   NexusNodeInput,
@@ -196,6 +219,23 @@ export type {
   NexusQueryResult,
   NexusIngestResult,
 } from './nexus/contracts.js';
+
+export {
+  RRF_DEFAULT_K,
+  RRF_EPSILON,
+  compareUtf8Bytewise,
+  computeSymmetricRrfScore,
+  roundRrfScore12,
+  compareRrfCandidates,
+  sortJsonKeysRecursive,
+  canonicalizeSortedJson,
+  sha256Hex,
+  computeArtifactMerkleRoot,
+} from './nexus/rrf.js';
+export type { ArtifactDigestEntry } from './nexus/rrf.js';
+
+export { decomposeWorkspaceArtifacts } from './nexus/workspaceIngest.js';
+export type { WorkspaceDecompositionResult } from './nexus/workspaceIngest.js';
 
 export {
   NEXUS_DIR_NAME,
@@ -233,7 +273,9 @@ export type { DramaturgSessionState, UpdateDramaturgModeInput } from './session.
 
 export {
   buildDefaultCanonBundle,
+  extractRuleProhibitedTerms,
   extractMustNotTaboos,
+  validateRawCandidatePreBws,
   applyPatchOperationsToShadowSubgraph,
   evaluateCanonCheck4D,
 } from './integrations/tasteEngine.js';
@@ -248,10 +290,14 @@ export type {
 
 export {
   SENSOR_HUMOR_RESERVED_VOICES,
+  SENSOR_HUMOR_RESERVED_PIPER_VOICES,
   DRAMATURG_SPARE_VOICES,
   ENSEMBLE_VOICE_POOL,
   MAX_BATCH_CHARS_SAFE,
   MAX_BATCH_CUES_SAFE,
+  MAX_BATCH_EMOTION_SPANS_SAFE,
+  MAX_BATCH_SSML_NODES_SAFE,
+  MAX_BATCH_SFX_SAFE,
   MAX_BATCH_BREAK_MS_SAFE,
   normalizeKokoroVoiceId,
   assertSafeSoundboardSidecarUrl,
@@ -268,10 +314,13 @@ export type {
   MusicalVoiceDirective,
   TableReadBeatCue,
   TableReadBatch,
+  ShotTimingBudgetInput,
   TableReadPacingOverrun,
   OtioRationalTime,
   OtioTimeRange,
   OtioClip,
+  OtioFiller,
+  OtioTrackItem,
   OtioTrack,
   OtioTimeline,
   DramaturgTableReadOutput,
