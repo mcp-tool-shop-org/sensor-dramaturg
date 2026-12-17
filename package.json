@@ -64,7 +64,7 @@
     "@storyboard-os/marketing-domain": "^1.7.0",
     "@storyboard-os/rpg-domain": "^1.7.0",
     "@storyboard-os/screenplay-domain": "^1.7.0",
-    "ollama": "^0.5.18",
+    "ollama": "^0.6.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
