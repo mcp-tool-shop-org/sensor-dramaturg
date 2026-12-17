@@ -197,9 +197,29 @@ export interface DramaturgCritiqueOutput {
   readonly model?: string;
   readonly degraded?: boolean;
   readonly degradedReason?: string;
+  readonly confidentialityCode?: string;
   readonly advisories?: readonly string[];
   readonly findings: readonly DramaturgFinding[];
   readonly strippedHallucinatedIds: readonly string[];
+}
+
+export type PreBwsVetoCode =
+  | 'CANON_MUST_NOT_VIOLATION'
+  | 'TABLETOP_DRIFT_TERM'
+  | 'C2_CARD_PROSE_VIOLATION';
+
+export interface VetoedVariantRecord {
+  readonly variantId: string;
+  readonly codes: readonly PreBwsVetoCode[];
+  readonly ruleIds: readonly string[];
+  readonly explanations: readonly string[];
+}
+
+export interface PairwiseJaccardRecord {
+  readonly variantA: string;
+  readonly variantB: string;
+  readonly similarity: number;
+  readonly distance: number;
 }
 
 export interface DramaturgPitchVariantsOutput {
@@ -209,6 +229,7 @@ export interface DramaturgPitchVariantsOutput {
   readonly model?: string;
   readonly degraded?: boolean;
   readonly degradedReason?: string;
+  readonly confidentialityCode?: string;
   readonly advisories?: readonly string[];
   /** Ready to pass 1:1 into `storyboard_propose_patch` (2..4 contrastive variants, C2 compliant). */
   readonly patchProposal: DramaturgPatchProposalEnvelope;
@@ -217,7 +238,16 @@ export interface DramaturgPitchVariantsOutput {
   /** Best-Worst Scaling (BWS) contrastive diversity score in [0, 100]. */
   readonly bwsContrastScore: number;
   readonly bwsMethod?: 'deterministic-jaccard' | 'gemini-decisions-active';
+  readonly bwsScores?: ReadonlyArray<{
+    readonly variantId: string;
+    readonly bestMinusWorst: number;
+    readonly bwsNetScore: number;
+    readonly bwsScore0To100: number;
+    readonly structuralBreadth: number;
+  }>;
+  readonly pairwiseJaccardDistances?: readonly PairwiseJaccardRecord[];
   readonly vetoedCanonVariantIds?: readonly string[];
+  readonly vetoedVariants?: readonly VetoedVariantRecord[];
   readonly strippedHallucinatedIds: readonly string[];
 }
 

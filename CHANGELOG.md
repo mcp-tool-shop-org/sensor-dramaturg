@@ -4,6 +4,23 @@ All notable changes to `@mcptoolshop/sensor-dramaturg` are documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-17
+
+### Project Saltglass Multi-Vertical Dogfood Hardening — Direct Workspace Ingestion, Binary Merkle Receipts, 6-Stage Homoglyph Normalizer, Pre-BWS Veto Diagnostics & Dual-Engine 18/18 Roster
+
+- **Direct Workspace Artifact Decomposition & 4-Tier SQL Visibility Seawalls (`src/nexus/`):**
+  - Extended `dramaturg_nexus_ingest` (`artifactPaths`) with schema-driven `decomposeWorkspaceArtifacts` (`src/nexus/workspaceIngest.ts`) over `.storyboard.json` Project Packs (RPG, Screenplay, Cinematic, Marketing — isolating confidential `authorOnlyNotes` into `:note_<i>` and NDA `vfxRequirements` into `:vfx_<i>` child vertices), World Forge `v1.1.0` `.wfproject.json` spatial worlds, and frozen Taste Engine canon bundles, plus deduplicated canonical `state:*` / `claim:*` anchor vertices and `nexus_state_facts` tuples.
+  - Added indexed 4-tier `visibility_tier` (`public_safe`, `internal_production`, `spoiler_author_only`, `nda_confidential`) pre-filtered inside SQLite `WHERE` predicates prior to FTS5 BM25 and 768-dim `Float32Array` cosine ranking so Marketing personas (`skeptical-cmo`, `launch-marshal`, `direct-response-chief`) receive contiguous rank denominators with zero spoiler/NDA side-channel gaps.
+  - Added symmetric 12-decimal IEEE-754 Reciprocal Rank Fusion (`src/nexus/rrf.ts`, `1e-12` epsilon) with deterministic bytewise UTF-8 `nodeId` tie-breaking, domain-separated binary Merkle SHA-256 receipts (`merkleRootSha256`), and 3-chain stateful cross-domain contradiction detection (`STATE_LIFECYCLE_DEADLOCK`, `PROP_STATE_CONFLICT`, `UNBACKED_CLAIM_NDA_COLLISION`).
+- **6-Stage $O(N)$ Homoglyph & Provenance Outbound Confidentiality Normalizer (`src/providers/confidentialityNormalizer.ts`):**
+  - Added module-static `Uint16Array(65536)` zero-width/bidi/combining-mark stripper and Cyrillic/Greek confusable folder (`< 2.0 ms` on 100 KB inputs via SIMD `TextDecoder('utf-16le')` and lazy context-bounded leetspeak folding), iterative structured provenance scanning, and typed `confidentialityCode` (`CONFIDENTIAL_SPOILER_FIELD`, `HOMOGLYPH_CONFIDENTIAL_MATCH`, `CONFIDENTIAL_VISIBILITY_TIER`, `CRM_SEGMENT_LEAK`, `EMBARGO_MARKER`, `PII_DETECTED`, `SECRET_DETECTED`).
+- **Pre-BWS Raw Candidate Hard-Veto, Pairwise Jaccard Matrix & Balanced BWS (`src/integrations/tasteEngine.ts`, `src/bws.ts`, `src/engine.ts`):**
+  - Added `validateRawCandidatePreBws` running strictly before C2 truncation and before BWS ranking (`0` Gemini Decisions API calls burned on vetoed decoys), reporting `vetoedVariants[]` across `CANON_MUST_NOT_VIOLATION`, `TABLETOP_DRIFT_TERM`, and `C2_CARD_PROSE_VIOLATION`, alongside `computePairwiseJaccardMatrix` and zero-sum `scoreExplicitBwsTuples`.
+- **Dual-Engine 18/18 Zero-Collision Voices, 6-Ceiling `SHIP_LIMITS` Partitioner & Zero-Instancing OTIO (`src/integrations/voiceSoundboard.ts`):**
+  - Verified zero collisions across both Kokoro AND Piper VITS catalogs (`12` dramaturg personas + `4` spares strictly disjoint from `sensor-humor`'s `6` Kokoro and `6` Piper voices), added reciprocal `lengthScale -> kokoroSpeed` conversion, upgraded `partitionCuesIntoShipBatches` to slice strictly along scene boundaries across all 6 `SHIP_LIMITS` ceilings, guaranteed zero object instancing across OTIO `Timeline.1` (`Clip.1` + `Filler.1` dual-dialogue offsets/holds at 24 fps), and added cross-domain `shotBudgets` J-cut `pacingPatchProposal` generation.
+- **84-Entity Project Saltglass Dogfood Suite (`dogfood/saltglass/`):**
+  - Added the 6-file *Project Saltglass (The Saltglass Bell)* multi-vertical seed corpus (`84` entities, `manifest.json`) and end-to-end Phase 1–4 verification suite (`npm run dogfood:saltglass`, excluded from npm tarball `"files"`).
+
 ## [0.2.0] - 2026-12-17
 
 ### Cross-Domain Dramaturg Nexus, 4-Provider Architecture (Google Gemini 4 + Colab + Ollama), 18/18 Voice Soundboard & Tool Compass

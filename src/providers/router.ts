@@ -30,7 +30,10 @@ import {
   getColabStatusSnapshot,
   probeColab,
 } from './colab.js';
-import { checkOutboundConfidentiality } from './confidentiality.js';
+import {
+  checkOutboundConfidentiality,
+  type ConfidentialityCode,
+} from './confidentiality.js';
 import {
   getEmbedderKind,
   getProvider,
@@ -111,6 +114,7 @@ export interface StructuredPromptOutcome<T> {
   readonly model: string;
   readonly degraded: boolean;
   readonly degradedReason?: DegradedReason;
+  readonly confidentialityCode?: ConfidentialityCode;
   readonly tokensIn: number;
   readonly tokensOut: number;
   readonly thoughtTokens: number;
@@ -158,6 +162,9 @@ export async function runStructuredDramaturgPrompt<T>(params: {
     );
     if (!verdict.allowed) {
       advisories.push(`CONFIDENTIALITY_BLOCKED:${verdict.triggers.join(',')}`);
+      if (verdict.confidentialityCode) {
+        advisories.push(`CONFIDENTIALITY_CODE:${verdict.confidentialityCode}`);
+      }
       return {
         ok: false,
         value: null,
@@ -166,6 +173,9 @@ export async function runStructuredDramaturgPrompt<T>(params: {
         model: modelCfg.model,
         degraded: true,
         degradedReason: 'confidentiality-blocked',
+        ...(verdict.confidentialityCode
+          ? { confidentialityCode: verdict.confidentialityCode }
+          : {}),
         tokensIn: 0,
         tokensOut: 0,
         thoughtTokens: 0,

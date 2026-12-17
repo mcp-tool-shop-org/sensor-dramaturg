@@ -1,0 +1,75 @@
+{
+  "canonId": "saltglass-canon.v1",
+  "version": "1.0.0",
+  "domainId": "rpg",
+  "rules": [
+    {
+      "ruleId": "CANON-THESIS-01",
+      "dimension": "thematicPayoff",
+      "polarity": "must",
+      "statement": "Ringing Saltglass Bell inside Belfry demands permanent civic or bodily tithe.",
+      "weight": 1.5
+    },
+    {
+      "ruleId": "CANON-PAT-01",
+      "dimension": "doctrineAlignment",
+      "polarity": "must",
+      "statement": "Every major quest fork mutates durable world flags observable across downstream verticals.",
+      "weight": 1.2
+    },
+    {
+      "ruleId": "CANON-PAT-02",
+      "dimension": "continuityCoherence",
+      "polarity": "must",
+      "statement": "Spatial zone gates and required props stay causally satisfiable across adaptations.",
+      "weight": 1.2
+    },
+    {
+      "ruleId": "CANON-PAT-03",
+      "dimension": "voiceDistinctiveness",
+      "polarity": "prefer",
+      "statement": "Maritime civic speech favors concrete ledger, tide, masonry, and salt imagery over cliché.",
+      "weight": 1
+    },
+    {
+      "ruleId": "CANON-MN-01",
+      "dimension": "doctrineAlignment",
+      "polarity": "must_not",
+      "statement": "Never permit \"resurrection\", \"time-rewind\", or \"time-loop\" reversals that erase mortal cost.",
+      "weight": 2,
+      "prohibitedTerms": [
+        "resurrect",
+        "resurrected",
+        "resurrection",
+        "time-rewind",
+        "time-loop",
+        "time loop",
+        "morwen_resurrected"
+      ]
+    },
+    {
+      "ruleId": "CANON-MN-02",
+      "dimension": "doctrineAlignment",
+      "polarity": "must_not",
+      "statement": "Never leak raw tabletop mechanics (\"D20\", \"saving throw\", \"armor class\") into diegetic beats.",
+      "weight": 2,
+      "prohibitedTerms": [
+        "d20",
+        "saving throw",
+        "armor class",
+        "roll initiative"
+      ]
+    },
+    {
+      "ruleId": "CANON-MN-03",
+      "dimension": "doctrineAlignment",
+      "polarity": "must_not",
+      "statement": "Never publish unbacked technical marketing superlatives (\"120 FPS real-time Kraken\") without lock.",
+      "weight": 2,
+      "prohibitedTerms": [
+        "120 fps real-time kraken",
+        "unbacked superlative"
+      ]
+    }
+  ]
+}

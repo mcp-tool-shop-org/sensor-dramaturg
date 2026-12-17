@@ -1,6 +1,6 @@
 {
   "name": "@mcptoolshop/sensor-dramaturg",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "mcpName": "io.github.mcp-tool-shop-org/sensor-dramaturg",
   "description": "Evidence-grounded creative dramaturg MCP sidekick for Storyboard OS across RPG, Marketing, Cinematic, and Screenplay verticals.",
   "type": "module",
@@ -30,6 +30,7 @@
     "start": "node dist/cli.js",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "dogfood:saltglass": "vitest run dogfood/saltglass/saltglass.dogfood.test.ts",
     "check:version-sync": "node scripts/check-version-sync.mjs",
     "sbom": "cyclonedx-npm --ignore-npm-errors --omit dev --output-format JSON --output-file sensor-dramaturg.cdx.json",
     "verify": "npm run typecheck && npm run build && npm run check:version-sync && npm run test:coverage",

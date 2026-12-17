@@ -20,7 +20,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createHash } from 'node:crypto';
-import { rankVariantsWithActiveBws } from './bws.js';
+import { rankVariantsWithActiveBws, type BwsTupleVote } from './bws.js';
 import type {
   DramaturgCritiqueOutput,
   DramaturgDomain,
@@ -34,6 +34,7 @@ import type {
   InspectedSubgraphInput,
   MinimalSubgraphFrame,
   MotifOccurrence,
+  VetoedVariantRecord,
 } from './contracts/boundary.js';
 import {
   buildExistingEvidenceSet,
@@ -41,9 +42,9 @@ import {
   sanitizeVariantOperationsAndCitations,
 } from './evidence/sanitizePitch.js';
 import {
-  applyPatchOperationsToShadowSubgraph,
   evaluateCanonCheck4D,
   extractMustNotTaboos,
+  validateRawCandidatePreBws,
   type TasteCanonBundle,
 } from './integrations/tasteEngine.js';
 import type { DramaturgPersonaProfile } from './personas/schema.js';
@@ -297,7 +298,7 @@ export async function critiqueSubgraph(
       const inDeg = inMap.get(targetFrame.id) ?? 0;
       const contentKeys = Object.keys(targetFrame.content ?? {});
 
-      let severity: DramaturgFinding['severity'] = 'craft_note';
+      let severity: DramaturgFinding['severity'];
       let headline: string;
       let critique: string;
 
@@ -367,6 +368,9 @@ export async function critiqueSubgraph(
     model: llmAttempt.model,
     degraded: llmAttempt.degraded,
     ...(llmAttempt.degradedReason ? { degradedReason: llmAttempt.degradedReason } : {}),
+    ...(llmAttempt.confidentialityCode
+      ? { confidentialityCode: llmAttempt.confidentialityCode }
+      : {}),
     ...(llmAttempt.advisories.length > 0 ? { advisories: llmAttempt.advisories } : {}),
     findings,
     strippedHallucinatedIds: [...new Set(strippedAll)],
@@ -575,28 +579,6 @@ function buildDomainStarterContent(
   }
 }
 
-async function causesNewCanonBlocker(
-  subgraph: InspectedSubgraphInput,
-  variant: DramaturgPatchVariant,
-  canonBundle: TasteCanonBundle | null | undefined,
-  baselineBlockerKeys: ReadonlySet<string>,
-): Promise<boolean> {
-  if (!canonBundle) return false;
-  const shadow = applyPatchOperationsToShadowSubgraph(subgraph, variant.operations);
-  const check = await evaluateCanonCheck4D(shadow, {
-    canonBundle,
-    skipCloudDecisions: true,
-  });
-  for (const v of check.violations) {
-    if (v.severity === 'blocker' && v.violationId.startsWith('viol-taboo-')) {
-      if (!baselineBlockerKeys.has(v.violationId)) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 export async function pitchContrastiveVariants(
   rawSubgraph: InspectedSubgraphInput,
   options: {
@@ -604,6 +586,7 @@ export async function pitchContrastiveVariants(
     readonly variantCount?: number;
     readonly personaIds?: readonly string[];
     readonly canonBundle?: TasteCanonBundle | null;
+    readonly bwsTupleVotes?: readonly BwsTupleVote[];
     readonly extraCandidateVariants?: ReadonlyArray<{
       readonly variantId: string;
       readonly label: string;
@@ -648,6 +631,7 @@ export async function pitchContrastiveVariants(
 
   const strippedAll: string[] = [];
   const vetoedCanonVariantIds: string[] = [];
+  const vetoedVariants: VetoedVariantRecord[] = [];
   const variantEvidence: Record<string, readonly EvidenceCitation[]> = {};
   const survivingVariants: DramaturgPatchVariant[] = [];
 
@@ -656,6 +640,7 @@ export async function pitchContrastiveVariants(
   let modelName: string | undefined;
   let degradedFlag: boolean | undefined;
   let degradedReason: string | undefined;
+  let confidentialityCode: string | undefined;
   const advisories: string[] = [];
 
   const candidateInputs = options.extraCandidateVariants
@@ -718,13 +703,35 @@ export async function pitchContrastiveVariants(
     modelName = llmAttempt.model;
     degradedFlag = llmAttempt.degraded;
     degradedReason = llmAttempt.degradedReason;
+    confidentialityCode = llmAttempt.confidentialityCode;
     advisories.push(...llmAttempt.advisories);
 
     if (llmAttempt.ok && llmAttempt.value) {
       activeBackend = llmAttempt.backend;
-      for (const rawVar of llmAttempt.value.variants.slice(0, 4)) {
+      for (const rawVar of llmAttempt.value.variants.slice(0, 12)) {
+        const vid = clampSingleLineC2(
+          rawVar.variantId || `var-${survivingVariants.length + 1}`,
+          48,
+          `var-${survivingVariants.length + 1}`,
+        );
+        const rawOps = Array.isArray(rawVar.operations) ? rawVar.operations : [];
+        const preVeto = await validateRawCandidatePreBws({
+          subgraph,
+          variantId: vid,
+          label: rawVar.label,
+          operations: rawOps,
+          canonBundle: activeCanon,
+          baselineBlockerKeys,
+        });
+        if (preVeto) {
+          vetoedCanonVariantIds.push(vid);
+          vetoedVariants.push(preVeto);
+          continue;
+        }
+        if (survivingVariants.length >= desiredCount) continue;
+
         const san = sanitizeVariantOperationsAndCitations(
-          Array.isArray(rawVar.operations) ? rawVar.operations : [],
+          rawOps,
           Array.isArray(rawVar.frameCitations) ? rawVar.frameCitations : [],
           Array.isArray(rawVar.connectionCitations) ? rawVar.connectionCitations : [],
           existing,
@@ -740,11 +747,6 @@ export async function pitchContrastiveVariants(
         const matchedPersona =
           selectedPersonas.find(p => p.id === rawVar.personaId) ??
           selectedPersonas[survivingVariants.length % selectedPersonas.length];
-        const vid = clampSingleLineC2(
-          rawVar.variantId || `var-${survivingVariants.length + 1}`,
-          48,
-          `var-${survivingVariants.length + 1}`,
-        );
         const candidate: DramaturgPatchVariant = {
           variantId: vid,
           label: clampSingleLineC2(rawVar.label, 80, matchedPersona.label),
@@ -754,17 +756,27 @@ export async function pitchContrastiveVariants(
           stanceLabel: clampSingleLineC2(rawVar.stanceLabel, 40, matchedPersona.defaultStanceLabel),
           operations: san.operations,
         };
-
-        if (await causesNewCanonBlocker(subgraph, candidate, activeCanon, baselineBlockerKeys)) {
-          vetoedCanonVariantIds.push(vid);
-          continue;
-        }
         survivingVariants.push(candidate);
         variantEvidence[vid] = san.citations;
       }
     }
   } else {
-    for (const rawVar of candidateInputs.slice(0, 4)) {
+    for (const rawVar of candidateInputs.slice(0, 12)) {
+      const preVeto = await validateRawCandidatePreBws({
+        subgraph,
+        variantId: rawVar.variantId,
+        label: rawVar.label,
+        operations: rawVar.operations,
+        canonBundle: activeCanon,
+        baselineBlockerKeys,
+      });
+      if (preVeto) {
+        vetoedCanonVariantIds.push(rawVar.variantId);
+        vetoedVariants.push(preVeto);
+        continue;
+      }
+      if (survivingVariants.length >= desiredCount) continue;
+
       const san = sanitizeVariantOperationsAndCitations(
         rawVar.operations,
         rawVar.frameCitations ?? [],
@@ -779,14 +791,12 @@ export async function pitchContrastiveVariants(
         rationale: clampSingleLineC2(rawVar.rationale, 240, 'Grounded rationale.'),
         tradeOffs: clampSingleLineC2(rawVar.tradeOffs, 240, 'Grounded trade-offs.'),
         personaId:
-          selectedPersonas.find(p => p.id === rawVar.personaId)?.id ?? selectedPersonas[0].id,
+          basePersonas.find(p => p.id === rawVar.personaId)?.id ??
+          selectedPersonas.find(p => p.id === rawVar.personaId)?.id ??
+          selectedPersonas[0].id,
         stanceLabel: clampSingleLineC2(rawVar.stanceLabel, 40, 'Structural Pitch'),
         operations: san.operations,
       };
-      if (await causesNewCanonBlocker(subgraph, candidate, activeCanon, baselineBlockerKeys)) {
-        vetoedCanonVariantIds.push(rawVar.variantId);
-        continue;
-      }
       survivingVariants.push(candidate);
       variantEvidence[rawVar.variantId] = san.citations;
     }
@@ -807,6 +817,20 @@ export async function pitchContrastiveVariants(
     fillIdx += 1;
     if (survivingVariants.some(v => v.variantId === det.variant.variantId)) continue;
 
+    const preVeto = await validateRawCandidatePreBws({
+      subgraph,
+      variantId: det.variant.variantId,
+      label: det.variant.label,
+      operations: det.variant.operations,
+      canonBundle: activeCanon,
+      baselineBlockerKeys,
+    });
+    if (preVeto) {
+      vetoedCanonVariantIds.push(det.variant.variantId);
+      vetoedVariants.push(preVeto);
+      continue;
+    }
+
     const san = sanitizeVariantOperationsAndCitations(
       det.variant.operations,
       det.rawFrameCitations,
@@ -820,11 +844,6 @@ export async function pitchContrastiveVariants(
       ...det.variant,
       operations: san.operations,
     };
-    if (await causesNewCanonBlocker(subgraph, candidate, activeCanon, baselineBlockerKeys)) {
-      vetoedCanonVariantIds.push(candidate.variantId);
-      continue;
-    }
-
     survivingVariants.push(candidate);
     variantEvidence[det.variant.variantId] = san.citations;
   }
@@ -832,6 +851,7 @@ export async function pitchContrastiveVariants(
   const bws = await rankVariantsWithActiveBws(survivingVariants, {
     goal: options.goal,
     forceLocalOnly: session.forceLocalOnly,
+    bwsTupleVotes: options.bwsTupleVotes,
   });
   const proposalId = `prop-dramaturg-${subgraph.canonicalBoardDigest.slice(0, 8) || '0000'}-${bws.orderedVariants.length}v`;
 
@@ -842,6 +862,7 @@ export async function pitchContrastiveVariants(
     ...(modelName ? { model: modelName } : {}),
     ...(degradedFlag !== undefined ? { degraded: degradedFlag } : {}),
     ...(degradedReason ? { degradedReason } : {}),
+    ...(confidentialityCode ? { confidentialityCode } : {}),
     ...(advisories.length > 0 ? { advisories } : {}),
     patchProposal: {
       kind: 'storyboard-patch-proposal',
@@ -861,7 +882,10 @@ export async function pitchContrastiveVariants(
     variantEvidence,
     bwsContrastScore: bws.contrastScore,
     bwsMethod: bws.method,
+    bwsScores: bws.scores,
+    pairwiseJaccardDistances: bws.pairwiseJaccardDistances,
     ...(vetoedCanonVariantIds.length > 0 ? { vetoedCanonVariantIds } : {}),
+    ...(vetoedVariants.length > 0 ? { vetoedVariants } : {}),
     strippedHallucinatedIds: [...new Set(strippedAll)],
   };
 }
