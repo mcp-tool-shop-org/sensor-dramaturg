@@ -23,7 +23,7 @@ When you call `dramaturg_pitch_variants`:
    - `add_frame` mints a fresh `frameId` into that variant's `introducedFrameIds` set (and rejects duplicate collisions with existing board IDs).
    - Subsequent `add_connection`, `update_frame_meta`, or `update_frame_content` operations *inside the same variant* can legally target that newly minted `frameId`!
    - When sanitization moves to Variant B, Variant A's minted IDs are discarded — guaranteeing zero cross-variant ID leakage.
-3. **Best-Worst Scaling (BWS) Contrast Gate:** `scoreVariantsBws` computes pairwise divergence across operation types, targeted frames, net topology delta, and persona stances, flagging low-contrast sets when `contrastScore < 35`.
+3. **Pre-BWS Canon Hard-Veto & Active Best-Worst Scaling (BWS):** When a `canon` bundle is supplied, each variant is simulated in memory against a shadow copy of the subgraph (`applyPatchOperationsToShadowSubgraph`) before ranking — any variant triggering `verdict: "block"` is vetoed cleanly into `vetoedVariants[]`. Surviving variants are ranked via `rankVariantsWithActiveBws` (deterministic topological divergence or calibrated 0-output-token Google Gemini `gemini-decision-1` `choice` comparisons when `neon` is active).
 4. **Zero-Coordinate Auto-Layout:** `add_frame` operations omit `position` and `size`; `@storyboard-os/core` `hydratePatchProposalLayout` places new frames deterministically via Tarjan SCC condensation, Kahn layering, barycenter crossing reduction, and 8px-snapped AABB collision sweeps.
 
 ## 3. Feature Pass C2 Inspector Punch-Up (`dramaturg_punch_up_inspector`)
@@ -47,10 +47,16 @@ Audits a subgraph against a structured `CanonBundle` (`doctrineKeywords`, `banne
 - **`continuityCoherence` (`0..100`):** Absence of banned tropes and unbroken causal gate flow.
 - **`voiceDistinctiveness` (`0..100`):** Lexical variety and persona differentiation across frames.
 - **`thematicPayoff` (`0..100`):** Presence of structural payoff frames rather than open-ended drift.
-- Returns `verdict: "pass" | "warn" | "block"` using a harmonic weakest-dimension penalty so a `0` in continuity cannot hide behind a `95` in style.
+- Returns `verdict: "pass" | "warn" | "block"` using a harmonic weakest-dimension penalty so a `0` in continuity cannot hide behind a `95` in style. When `SENSOR_DRAMATURG_PROVIDER=neon`, blends deterministic heuristic scoring with calibrated `POST /v1beta/decisions` (`type: "score"`, `scoringMode: "expected_value"`, `0` output tokens).
 
 ## 6. Voice Soundboard Table Read (`dramaturg_table_read`)
 
-Turns any Screenplay, RPG, Cinematic, or Marketing subgraph into an executable vocal table read for `@mcptoolshop/voice-soundboard-mcp`:
-- Assigns distinct Kokoro / Piper voices per speaker (including Mandarin `zf_*` / `zm_*` voice support with **hard `0` semitone pitch-shift clamping** so lexical tones are never distorted).
-- Emits validated `ComedicVoiceDirectiveV2` cues (`speed` ↔ reciprocal `1 / speed` VITS `length_scale`, `noise_scale` clamped to `[0.35, 0.78]`, `noise_w` clamped to `[0.45, 0.88]`, and SSML-escaped micro-pauses), optional `MusicalVoiceDirective` phrasing arcs, and a drop-in `cast` + `dialogueScript` payload for `voice_dialogue`.
+Turns any Screenplay, RPG, Cinematic, or Marketing subgraph into an executable vocal table read powered by `@mcptoolshop/voice-soundboard-core@1.3.0`:
+- Assigns distinct approved Kokoro / Piper voices per speaker (18/18 zero-collision across `sensor-dramaturg`'s 12 personas and `sensor-humor`'s 6 mood voices, plus Mandarin `zf_*` / `zm_*` voice support with **hard `0` semitone pitch-shift clamping** so lexical tones are never distorted).
+- Emits validated `ComedicVoiceDirectiveV2` cues (`speed` ↔ reciprocal `1 / speed` VITS `length_scale`, `noise_scale` clamped to `[0.35, 0.78]`, `noise_w` clamped to `[0.45, 0.88]`), validates every `ssmlLite` string in linear $O(n)$ time via `parseSsmlLite`, partitions scripts into `SHIP_LIMITS`-compliant `batches[]` (`<= 11,500` chars / `<= 50` cues), builds dual-dialogue OpenTimelineIO (`Timeline.1`) tracks, and proposes a 2-variant Feature Pass C3 `pacingPatchProposal` (`Trim Dialogue` vs. `Extend Shot Duration`) whenever spoken runtime overruns `targetDurationSec`.
+
+## 7. Cross-Domain Dramaturg Nexus (`dramaturg_nexus_ingest` & `dramaturg_nexus_query`)
+
+Unifies lore, character motivations, marketing claims, cinematic visual grammar, and screenplay arcs inside an in-memory or `WorkspaceSandbox`-confined (`fs.realpathSync`) `node:sqlite` WAL store:
+- **Ingest (`dramaturg_nexus_ingest`):** Indexes artifacts across 6 domains (`lore`, `character`, `plot_thread`, `visual_motif`, `marketing_claim`, `production_constraint`) and 7 cross-domain edge predicates (`foreshadows`, `contradicts`, `pays_off`, `substantiates_claim`, `violates_canon`, `requires_prop`, `echoes_motif`) with 768-dim normalized vectors (`gemini-embedding-2`, local Intel NPU `:11435` `bge-base-en-v1.5`, local Ollama, or deterministic fallback).
+- **Query (`dramaturg_nexus_query`):** Combines FTS5 BM25 keyword ranks and cosine vector ranks via Reciprocal Rank Fusion (`k=60`), enforces pre-ranking SQL `WHERE` spoiler seawalls per `PersonaNexusOverlay` (guaranteeing `0.0%` `act_gated` / `twist_sealed` leakage into `public` Marketing/Trailer prompts), detects active `contradicts` / `violates_canon` tensions, and mints a SHA-256 `NexusReceipt`.

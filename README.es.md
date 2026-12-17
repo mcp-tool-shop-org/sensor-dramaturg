@@ -14,39 +14,44 @@
   <a href="https://mcp-tool-shop-org.github.io/sensor-dramaturg/"><img src="https://img.shields.io/badge/landing-page-7c3aed" alt="Landing Page" /></a>
 </p>
 
-Un servidor MCP (`io.github.mcp-tool-shop-org/sensor-dramaturg`) para la sala de guionistas, basado en pruebas, que sirve como herramienta de apoyo para **[Storyboard OS](https://github.com/mcp-tool-shop-org/storyboard-os)** en los ámbitos de **RPG**, **Marketing**, **Cine** y **Guion**.
+Un servidor MCP (`io.github.mcp-tool-shop-org/sensor-dramaturg`) para la sala de guionistas, basado en pruebas, que proporciona herramientas para **[Storyboard OS](https://github.com/mcp-tool-shop-org/storyboard-os)** en los ámbitos de **RPG**, **Marketing**, **Cine** y **Guion**.
 
-`sensor-dramaturg` proporciona a su LLM un conjunto dramatúrgico disciplinado: 12 personajes verticales de cinco niveles, variantes contrastivas de escala mejor-peor (BWS), comprobaciones de desviación del canon del motor de gusto 4D y directivas de lectura en voz alta de la tabla de sonidos. Todo esto, preservando estrictamente las características de Storyboard OS C2 (tarjetas de fácil visualización) y las características C3 (revisión de parches contrastivos con supervisión humana).
+`sensor-dramaturg` proporciona a su LLM un conjunto dramatúrgico disciplinado: **12 personajes verticales de cinco niveles**, una variante contrastiva de **Escala Activa de Mejor a Peor (BWS)** con una evaluación rigurosa del **canon del Motor de Gustos Pre-BWS**, un **enrutador de inferencia de 4 proveedores** (`deterministic`, bucle local `ollama`, Google Gemini 4 `neon` Interacciones + Decisiones + `gemini-embedding-2` y Google Colab `colab`), un **Nexus Dramatúrgico Interdominios RRF de `node:sqlite` + 768 dimensiones** y **18/18 paneles de sonido de voz sin colisiones + OpenTimelineIO lecturas de guion**, al tiempo que preserva estrictamente la función de Storyboard OS C2 (tarjetas de fácil consulta) y la función C3 (revisión contrastiva con validación humana).
 
 ---
 
 ## Cómo se integra con Storyboard OS (`v1.8.0+`)
 
-1. **Inspeccione un cono causal limitado:** Llame a `storyboard_inspect_subgraph` en `@storyboard-os/mcp` para obtener una ventana de $k$ saltos eficiente en términos de tokens con su conjunto completo `canonicalBoardDigest`.
-2. **Critique, presente, audite el canon o realice una lectura en voz alta:** Pase ese `subgraph` a `@mcptoolshop/sensor-dramaturg` (`dramaturg_critique_subgraph`, `dramaturg_pitch_variants`, `dramaturg_canon_check`, `dramaturg_table_read`).
-3. **Revise lado a lado en el navegador:** Alimente el `patchProposal` devuelto 1:1 en `storyboard_propose_patch` (`@storyboard-os/mcp`). Storyboard OS hidrata coordenadas DAG deterministas de 8 píxeles y muestra el `.storyboard-patch.json` en cola en vivo en `PatchReviewDrawer` a través de `"Link Folder"`, sin modificaciones directas del paquete.
+1. **Inspeccione un cono causal delimitado:** Llame a `storyboard_inspect_subgraph` en `@storyboard-os/mcp` para obtener una ventana de $k$ saltos eficiente en tokens con su tabla completa `canonicalBoardDigest`.
+2. **Critique, presente, consulte el Nexus, audite el canon o realice una lectura de guion:** Pase ese `subgraph` a `@mcptoolshop/sensor-dramaturg` (`dramaturg_critique_subgraph`, `dramaturg_pitch_variants`, `dramaturg_canon_check`, `dramaturg_table_read`, `dramaturg_nexus_ingest`, `dramaturg_nexus_query`).
+3. **Revise lado a lado en el navegador:** Alimente el `patchProposal` devuelto (o la lectura de guion `pacingPatchProposal`) en una proporción de 1:1 en `storyboard_propose_patch` (`@storyboard-os/mcp`). Storyboard OS hidrata coordenadas DAG deterministas de 8 píxeles y muestra el `.storyboard-patch.json` en cola en vivo en `PatchReviewDrawer` a través de `"Link Folder"`, sin modificaciones directas del paquete.
 
 ---
 
 ## Características
 
 - **12 personajes verticales de cinco capas (`dramaturg-voice/v1.0` — `Psyche`, `Theme`, `Rhetoric`, `Delivery`, `Stance`):**
-  - **RPG:** `quest-architect` (agencia ramificada y bloqueos fail-forward), `grimdark-lorekeeper` (escasez de facciones y coste del mundo), `reactive-psychologist` (memoria de compañeros y fricción moral)
-  - **Marketing:** `skeptical-cmo` (pruebas antes de exageraciones e higiene de afirmaciones), `launch-marshal` (ruta crítica DAG previa al lanzamiento y propiedad de puertas), `direct-response-chief` (eliminación de fricción del gancho al CTA)
-  - **Cinematic:** `previs-producer` (economía de cobertura y riesgo de producción), `auteur-dp` (geometría de miradas, gramática de lentes y transiciones visuales), `trailer-cutter` (escalada en frío y cortes de cierre)
-  - **Screenplay:** `showrunner-doctor` (giros de acto, colisiones de trama B y propulsión estructural), `dialogue-punchup` (afilado de subtexto y cambios de táctica), `table-read-director` (ritmo de respiración, diálogo dual y contraste vocal)
-- **8 herramientas MCP seguras para C3 con `ToolAnnotations` de 4 pistas (`openWorldHint: false`, `destructiveHint: false`):**
-  - Cada cita se depura contra `subgraph.frames` / `subgraph.connections` en el servidor; `dramaturg_pitch_variants` rastrea secuencialmente por variante los nuevos ID de fotogramas y conexiones (`introduced_in_variant`) sin fugas de ID entre variantes.
-- **Clasificación contrastiva Best-Worst Scaling (BWS):** Evalúa `2..4` alternativas estructurales mediante divergencia de Jaccard de tipos de operación, divergencia de fotogramas objetivo, delta topológico y ortogonalidad de postura de personajes.
-- **Puntuación 4D de deriva de canon (Taste Engine):** Evalúa `doctrineAlignment`, `continuityCoherence`, `voiceDistinctiveness` y `thematicPayoff` con penalización armónica sobre la dimensión más débil (`pass | warn | block`).
-- **Directivas de lectura de mesa para Voice Soundboard:** Emite `ComedicVoiceDirectiveV2` (velocidad recíproca Kokoro `speed` ↔ Piper VITS `length_scale`, límites de claridad VITS `[0.35, 0.78]` y protección tonal sin desplazamiento de tono para mandarín `zf_`/`zm_`), `MusicalVoiceDirective` y `cast` + `dialogueScript` listos para `@mcptoolshop/voice-soundboard-mcp`.
-- **Inferencia local sin gasto en la nube:** Funciona de forma determinista de fábrica (`$0.00`, cero llamadas de red) o contra un daemon Ollama local en bucle (`SENSOR_DRAMATURG_PROVIDER=ollama`); las etiquetas con coste `:cloud` y los hosts `ollama.com` están bloqueados por código (`CLOUD_ENDPOINT_FORBIDDEN`).
+  - **RPG:** `quest-architect` (`bm_lewis`), `grimdark-lorekeeper` (`bm_fable`), `reactive-psychologist` (`af_sarah`)
+  - **Marketing:** `skeptical-cmo` (`bf_alice`), `launch-marshal` (`am_eric`), `direct-response-chief` (`am_puck`)
+  - **Cine:** `previs-producer` (`af_jessica`), `auteur-dp` (`af_aoede`), `trailer-cutter` (`am_onyx`)
+  - **Guion:** `showrunner-doctor` (`bf_isabella`), `dialogue-punchup` (`af_sky`), `table-read-director` (`am_liam`)
+- **Arquitectura de 4 proveedores (`deterministic` | `ollama` | `neon` Google Gemini 4 | `colab` Compute Units):**
+  - **Valores predeterminados sin secuestro:** Se ejecuta de forma determinista de fábrica (`openWorldHint: false`, `0` sockets). Las variables de entorno `GEMINI_API_KEY` / `GOOGLE_API_KEY` nunca desvían la ejecución local salvo que se configure explícitamente `SENSOR_DRAMATURG_PROVIDER=neon` (o `SENSOR_DRAMATURG_MODEL=gemini-*`).
+  - **Google Gemini 4 (`neon`):** Utiliza la API Interactions GA (`POST /v1beta/interactions`, `store: false` por defecto, `thinking_level` adaptativo por herramienta hasta `16.384` tokens con reintento reducido ante `incomplete`), la **API Decisions** calibrada de 0 tokens de salida (`POST /v1beta/decisions`, `gemini-decision-1`) para BWS activo y puntuación de canon 4D, y **`gemini-embedding-2`** (768 dimensiones normalizadas L2) para RRF en Nexus.
+  - **Google Colab (`colab`):** Ejecución `colab exec` sin túneles mediante `@mcptoolshop/colab-compute@^0.2.0` (cadena `L4,T4`, regla de 3 paradas `capCu`/`wallMs`/apagado de VM huérfanas).
+  - **Compuerta de confidencialidad de salida:** Un escáner lineal $O(N)$ bloquea `rpg:authorOnlyNotes`, `cinematic:unreleasedSpoiler`, `marketing:embargoed`, `screenplay:ndaLocked`, `EMBARGO UNTIL`, prefijos de secretos de API y PII antes de abrir cualquier socket en la nube (`degradedReason: "confidentiality-blocked"`).
+- **Nexus Dramatúrgico Interdominios (`node:sqlite` FTS5 + RRF `Float32Array` de 768 dimensiones):**
+  - Conecta 6 dominios (`rpg`, `marketing`, `cinematic`, `screenplay`, `world-forge`, `canon`) y 7 predicados de aristas dentro de `<workspace>/.dramaturg-nexus/nexus.sqlite` (confinamiento `WorkspaceSandbox` con `fs.realpathSync`).
+  - Pre-filtra `PersonaNexusOverlay.forbiddenSources` en `WHERE` de SQL (`0,0 %` de filtración de spoilers de Marketing verificado con `fast-check`), registra procedencia SHA-256 `NexusReceipt` y detecta contradicciones entre dominios (hablantes muertos/ausentes, colisiones de spoilers, afirmaciones de marketing sin respaldo, saltos de zona).
+- **Panel de sonido vocal 18/18 sin colisiones y bucle de ritmo OpenTimelineIO:**
+  - Impulsado por `@mcptoolshop/voice-soundboard-core@^1.3.0` (`APPROVED_VOICE_IDS`, `batches[]` compatibles con `SHIP_LIMITS` de `<= 11.500` caracteres / `<= 50` intervenciones, `parseSsmlLite` lineal $O(n)$, protección sin desplazamiento tonal para voces en mandarín `zf_`/`zm_` y `0` colisiones con las 6 voces de `sensor-humor`).
+  - Emite una línea de tiempo de referencia de diálogo dual OpenTimelineIO (`Timeline.1`: `A1_Dialogue_Primary` + `A2_Dialogue_DualOverlap`) y una propuesta `pacingPatchProposal` Feature Pass C3 de 2 variantes cuando el diálogo hablado supera la duración prevista del plano.
 
 ---
 
 ## Inicio rápido
 
-### Ejecute a través de `npx` (configuración del cliente MCP)
+### Ejecute a través de `npx` (Configuración del cliente MCP)
 
 ```json
 {
@@ -57,7 +62,7 @@ Un servidor MCP (`io.github.mcp-tool-shop-org/sensor-dramaturg`) para la sala de
     },
     "dramaturg": {
       "command": "npx",
-      "args": ["-y", "@mcptoolshop/sensor-dramaturg"],
+      "args": ["-y", "@mcptoolshop/sensor-dramaturg", "--workspace", "/path/to/packs", "--allow-write"],
       "env": {
         "SENSOR_DRAMATURG_PROVIDER": "deterministic"
       }
@@ -66,33 +71,38 @@ Un servidor MCP (`io.github.mcp-tool-shop-org/sensor-dramaturg`) para la sala de
 }
 ```
 
-O genere una configuración de puerta de enlace de **Tool Compass (`v2.6.0+`)** progresiva que incluya `storyboard`, `dramaturg`, `world`, `voice` y `humor`:
+### Habilite Google Gemini 4 (`neon`), Local Loopback Ollama (`ollama`) o Google Colab (`colab`)
 
 ```bash
-npx -y @storyboard-os/sidecar compass --mode creative-worlds --client claude-desktop
-```
+# Google Gemini 4 Neon + Decisions API + Gemini Embedding 2 (stateless store: false by default)
+GEMINI_API_KEY=... SENSOR_DRAMATURG_PROVIDER=neon SENSOR_DRAMATURG_MODEL=gemini-4-neon \
+  npx -y @mcptoolshop/sensor-dramaturg --workspace ./packs
 
-### Habilite Ollama local en bucle (`$0.00` inferencia en GPU/CPU)
+# Local Loopback Ollama ($0.00 GPU/CPU inference; :cloud tags forbidden)
+SENSOR_DRAMATURG_PROVIDER=ollama SENSOR_DRAMATURG_MODEL=qwen2.5:7b \
+  npx -y @mcptoolshop/sensor-dramaturg --workspace ./packs
 
-```bash
-ollama pull qwen2.5:7b
-SENSOR_DRAMATURG_PROVIDER=ollama SENSOR_DRAMATURG_MODEL=qwen2.5:7b npx -y @mcptoolshop/sensor-dramaturg
+# Progressive Tool Compass (v2.6.4+) gateway across writers-room or creative-worlds presets
+npx -y @mcptoolshop/sensor-dramaturg compass --mode writers-room --embedder npu --workspace ./packs
 ```
 
 ---
 
-## Referencia de herramientas MCP (8 herramientas)
+## Referencia de herramientas MCP (11 herramientas)
 
 | Herramienta | Solo lectura | Idempotente | Propósito |
 |---|:---:|:---:|---|
-| `dramaturg_mode_set` | `false` | `true` | Establezca el ámbito vertical activo (`rpg`, `marketing`, `cinematic`, `screenplay`), los personajes del conjunto (`1..4`), `autonomyLevel` (`0..3`) y el conjunto de canon |
-| `dramaturg_mode_get` | `true` | `true` | Inspeccione la configuración de la sesión activa, los personajes seleccionados y el estado del proveedor de inferencia local |
-| `dramaturg_critique_subgraph` | `true` | `true` | Ejecute notas de diagnóstico multi-personaje sobre un `InspectedSubgraph` con verificación de citas en el servidor |
-| `dramaturg_pitch_variants` | `true` | `false` | Proponga `2..4` variantes contrastivas `StoryboardPatchProposal` clasificadas con BWS (omitiendo `position`/`size` para el diseño automático DAG de Storyboard OS) |
-| `dramaturg_punch_up_inspector` | `true` | `false` | Enriquezca los campos del inspector profundo `content.*` (`update_frame_content`) manteniendo la tarjeta C2 `title` (`<=80`) y `summary` (`<=140`) de fácil visualización |
-| `dramaturg_motif_track` | `true` | `true` | Audite las trayectorias de configuración → eco → resolución en los fotogramas para detectar configuraciones pendientes y resoluciones no justificadas |
-| `dramaturg_canon_check` | `true` | `true` | Califique la coherencia del canon del motor de gusto 4D en relación con las palabras clave de la doctrina, los tropos prohibidos y la terminología requerida |
-| `dramaturg_table_read` | `true` | `true` | Genere las indicaciones de la tabla de sonidos `ComedicVoiceDirectiveV2`, `MusicalVoiceDirective`, `cast` y `dialogueScript` |
+| `dramaturg_mode_set` | `false` | `true` | Configure el vertical activo, los `1..4` personajes, `autonomy` (`0..3`), `forceLocalOnly` y el paquete de canon. |
+| `dramaturg_mode_get` | `true` | `true` | Inspeccione la configuración de la sesión activa, la postura de los 4 proveedores y los 12 personajes verticales. |
+| `dramaturg_status` | `true` | `true` | Informe sobre el estado de los 4 proveedores, los interruptores de circuito, la postura de Gemini Decisions/Embedding, la instantánea de la unidad de cómputo de Colab y el estado del espacio de trabajo de Nexus. |
+| `dramaturg_critique_subgraph` | `true` | `true` | Ejecute notas de diagnóstico multi-personaje sobre un `InspectedSubgraph` con verificación de citas del lado del servidor. |
+| `dramaturg_pitch_variants` | `true` | `true` | Proponga `2..4` alternativas C3 `PatchVariant` contrastivas clasificadas mediante BWS activo y pre-verificadas frente a bloqueos de canon del Motor de Gustos. |
+| `dramaturg_punch_up_inspector` | `true` | `true` | Enriquezca los campos detallados del inspector `content.*`, manteniendo las tarjetas C2 `title` (`<=80`) y `summary` (`<=140`) en formato de una sola línea. |
+| `dramaturg_motif_track` | `true` | `true` | Audite las trayectorias de configuración → eco → resolución en los fotogramas para detectar configuraciones pendientes y resoluciones no justificadas. |
+| `dramaturg_canon_check` | `true` | `true` | Puntuación de la coherencia del canon del Motor de Gustos 4D con la calibración opcional de la API de Decisiones de Gemini con 0 tokens de salida. |
+| `dramaturg_table_read` | `true` | `true` | Genere 18/18 directivas del panel de sonido de voz sin colisiones, `SHIP_LIMITS` `batches[]`, OTIO `Timeline.1` y C3 `pacingPatchProposal`. |
+| `dramaturg_nexus_ingest` | `false` | `true` | Indexe los subgráficos y las entidades interdominios en `<workspace>/.dramaturg-nexus/nexus.sqlite` (`--allow-write` o `dryRun: true`). |
+| `dramaturg_nexus_query` | `true` | `true` | Búsqueda híbrida FTS5 + 768 dimensiones RRF en 6 dominios de estudio pre-filtrados por los muros de contención de spoilers `PersonaNexusOverlay`. |
 
 ---
 
@@ -100,19 +110,23 @@ SENSOR_DRAMATURG_PROVIDER=ollama SENSOR_DRAMATURG_MODEL=qwen2.5:7b npx -y @mcpto
 
 | Variable | Predeterminado | Descripción |
 |---|---|---|
-| `SENSOR_DRAMATURG_PROVIDER` | `deterministic` | `deterministic` (sintetizador de reglas de cero IO) o `ollama` (daemon local en bucle con retroceso determinista automático) |
-| `SENSOR_DRAMATURG_MODEL` | `qwen2.5:7b` | Etiqueta del modelo Ollama local (se rechazan las etiquetas que contienen `:cloud` o `-cloud`) |
-| `SENSOR_DRAMATURG_OLLAMA_HOST` | `http://127.0.0.1:11434` | Punto final de Ollama local (restringido a `127.0.0.1`, `localhost`, `[::1]` a menos que `SENSOR_DRAMATURG_ALLOW_LAN=true`) |
-| `SENSOR_DRAMATURG_ALLOW_LAN` | `false` | Establezca `true` para permitir hosts Ollama privados en la LAN (`ollama.com` sigue estando prohibido) |
+| `SENSOR_DRAMATURG_PROVIDER` | `deterministic` | `deterministic` \| `ollama` \| `neon` (alias `gemini`, `google`) \| `colab` |
+| `SENSOR_DRAMATURG_MODEL` | específico del proveedor | `qwen2.5:7b` (`ollama`), `gemini-4-neon` (`neon`) o `qwen2.5:14b` (`colab`); las etiquetas `:cloud` están prohibidas en `ollama` |
+| `SENSOR_DRAMATURG_EMBEDDER` | `auto` | `auto` \| `npu` (`127.0.0.1:11491`) \| `ollama` (`:11434`) \| `neon` (`gemini-embedding-2`) \| `none` |
+| `GEMINI_API_KEY` / `GOOGLE_API_KEY` | no establecido | Clave de la API de Google Gemini utilizada solo cuando se selecciona explícitamente el proveedor `neon` o el incrustador. |
+| `SENSOR_DRAMATURG_GEMINI_STORE` | `false` | Active `true` para almacenar las interacciones de Gemini en el lado del servidor (el valor predeterminado es sin estado `false`). |
+| `SENSOR_DRAMATURG_DECISIONS` | `on` | Establezca `off` para deshabilitar la API de Decisiones de Gemini con 0 tokens de salida (`gemini-decision-1`) para la calibración de BWS y el canon 4D. |
+| `SENSOR_DRAMATURG_COLAB_GPU` | `L4,T4` | Cadena de respaldo de GPU de Google Colab (`capCu` `3.0` a través de `SENSOR_DRAMATURG_COLAB_CAP_CU`, `wallMs` `30m`). |
+| `SENSOR_DRAMATURG_WORKSPACE` | no establecido | Directorio de espacio de trabajo predeterminado para `.dramaturg-nexus/nexus.sqlite` (anulado por `--workspace`). |
+| `SENSOR_DRAMATURG_OLLAMA_HOST` | `http://127.0.0.1:11434` | Punto final de bucle local de Ollama (`ollama.com` siempre prohibido). |
 
 ---
 
-## Seguridad y modelo de amenazas
+## Modelo de seguridad y amenazas
 
-- **Datos afectados:** Solo argumentos de herramientas JSON en memoria (`InspectedSubgraph`, cadenas de canon y configuración de personajes de sesión) recibidos a través de `stdio` JSON-RPC (`>= Node.js 22.13.0`).
-- **Datos NO afectados:** Cero lecturas o escrituras del paquete de proyecto `.storyboard.json` en el disco, cero recopilación de secretos del entorno, cero acceso al navegador/cookies y cero llamadas a la API en la nube externa.
-- **Sin telemetría:** `@mcptoolshop/sensor-dramaturg` no emite telemetría, análisis ni balizas de informes de fallos.
-- **Seguridad y confinamiento:** Piso de seguridad de texto NFKC/homoglifos/caracteres de control de 6 etapas, eliminación de ID alucinados en el lado del servidor, C2 limitación de la longitud de una sola línea y C3 propuestas de parches con supervisión humana. Consulte [`SECURITY.md`](SECURITY.md) para conocer los límites de garantía completos y el informe de vulnerabilidades.
+- **Configuración local predeterminada sin modificaciones no autorizadas:** Por defecto, utiliza `deterministic` (`openWorldHint: false`, `0` sockets). Los proveedores de la nube (`neon`, `colab`) nunca se activan sin una aceptación explícita y pasan por la puerta de enlace de confidencialidad de salida lineal $O(N)$ antes de que se abra cualquier socket.
+- **Aislamiento del espacio de trabajo y no modificación de C3:** Nunca modifica los paquetes de proyecto `.storyboard.json`; aísla estrictamente `.dramaturg-nexus/nexus.sqlite` (`PRAGMA trusted_schema = OFF`) dentro de `--workspace` mediante `fs.realpathSync` (se requiere `--allow-write` para las operaciones de escritura).
+- **Cadena de suministro y VEX:** Publicado a través de GitHub Actions OIDC Trusted Publishing con Sigstore SLSA v1 de procedencia, CycloneDX SBOM (`sensor-dramaturg.cdx.json`), `SHA256SUMS.txt` y OpenVEX (`vex/openvex.json`). Consulte [`SECURITY.md`](SECURITY.md) y [`SUPPORT.md`](SUPPORT.md).
 
 ---
 
@@ -120,7 +134,8 @@ SENSOR_DRAMATURG_PROVIDER=ollama SENSOR_DRAMATURG_MODEL=qwen2.5:7b npx -y @mcpto
 
 ```bash
 npm install
-npm run verify        # tsc --noEmit + build + check:version-sync + Vitest V8 coverage
+npm run verify        # tsc --noEmit + build + check:version-sync + Vitest V8 coverage (>=80% branch, >=90% stmt)
+npm run sbom          # generate CycloneDX SBOM (sensor-dramaturg.cdx.json)
 npm pack --dry-run    # inspect published tarball surface
 ```
 

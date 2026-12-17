@@ -32,9 +32,16 @@ for (const p of serverJson.packages ?? []) {
   }
 }
 
+const openVex = JSON.parse(readFileSync(join(root, 'vex', 'openvex.json'), 'utf8'));
+const expectedPurl = `pkg:npm/%40mcptoolshop/sensor-dramaturg@${pkg.version}`;
+const vexPurls = (openVex.statements ?? []).flatMap(s => (s.products ?? []).map(p => p['@id']));
+if (!vexPurls.includes(expectedPurl)) {
+  failures.push(`vex/openvex.json products (${JSON.stringify(vexPurls)}) missing ${expectedPurl}`);
+}
+
 if (failures.length > 0) {
   console.error('check-version-sync FAILED:', failures);
   process.exit(1);
 }
 
-console.log(`ok    check-version-sync: ${pkg.name}@${pkg.version} matches src/version.ts and server.json.`);
+console.log(`ok    check-version-sync: ${pkg.name}@${pkg.version} matches src/version.ts, server.json, and vex/openvex.json.`);

@@ -23,6 +23,7 @@ export interface DramaturgSessionState {
   personaIds: string[];
   autonomy: AutonomyLevel;
   canonBundle: TasteCanonBundle | null;
+  forceLocalOnly: boolean;
   turnCount: number;
 }
 
@@ -34,6 +35,7 @@ function createDefaultSession(): DramaturgSessionState {
     personaIds: listPersonasForDomain(DEFAULT_DOMAIN).map(p => p.id),
     autonomy: 2,
     canonBundle: null,
+    forceLocalOnly: false,
     turnCount: 0,
   };
 }
@@ -57,6 +59,7 @@ export interface UpdateDramaturgModeInput {
   readonly personaIds?: readonly string[];
   readonly autonomy?: AutonomyLevel;
   readonly canonBundle?: TasteCanonBundle | null;
+  readonly forceLocalOnly?: boolean;
 }
 
 export function updateDramaturgMode(input: UpdateDramaturgModeInput): Readonly<DramaturgSessionState> {
@@ -90,6 +93,8 @@ export function updateDramaturgMode(input: UpdateDramaturgModeInput): Readonly<D
     autonomy: nextAutonomy,
     canonBundle:
       input.canonBundle !== undefined ? input.canonBundle : activeSession.canonBundle,
+    forceLocalOnly:
+      input.forceLocalOnly !== undefined ? input.forceLocalOnly : activeSession.forceLocalOnly,
     turnCount: activeSession.turnCount + 1,
   };
 
