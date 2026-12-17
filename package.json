@@ -64,15 +64,15 @@
     "@storyboard-os/marketing-domain": "^1.7.0",
     "@storyboard-os/rpg-domain": "^1.7.0",
     "@storyboard-os/screenplay-domain": "^1.7.0",
-    "ollama": "^0.5.18",
+    "ollama": "^0.6.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "fast-check": "^4.11.0",
-    "typescript": "^5.8.2",
-    "vitest": "^4.1.12"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22.13.0"
