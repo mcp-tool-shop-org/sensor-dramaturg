@@ -608,7 +608,7 @@ function countMarkupMetrics(annotatedLine: string, ssmlNodesFallback: number): {
   readonly sfxEvents: number;
   readonly ssmlNodes: number;
 } {
-  let emotionSpans = 1;
+  let emotionSpans: number;
   try {
     const parsedEm = parseEmotionSpans(annotatedLine);
     emotionSpans = Math.max(1, parsedEm.spans.length);
@@ -616,7 +616,7 @@ function countMarkupMetrics(annotatedLine: string, ssmlNodesFallback: number): {
     emotionSpans = 1;
   }
 
-  let sfxEvents = 0;
+  let sfxEvents: number;
   try {
     const parsedSfx = parseSfxTags(annotatedLine);
     sfxEvents = parsedSfx.sfxCount;

@@ -1468,7 +1468,7 @@ export function computeSaltglassEmbedding768(text: string): Float32Array {
     return vec;
   }
 
-  let targetCosine = 0.18;
+  let targetCosine: number;
   if (text.includes('SPOILER_EMBARGO_ACT3')) {
     targetCosine = 0.941;
   } else if (text.includes('Abbess Morwen Flooded Belfry Confrontation')) {

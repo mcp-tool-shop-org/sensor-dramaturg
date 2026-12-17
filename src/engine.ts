@@ -298,7 +298,7 @@ export async function critiqueSubgraph(
       const inDeg = inMap.get(targetFrame.id) ?? 0;
       const contentKeys = Object.keys(targetFrame.content ?? {});
 
-      let severity: DramaturgFinding['severity'] = 'craft_note';
+      let severity: DramaturgFinding['severity'];
       let headline: string;
       let critique: string;
 

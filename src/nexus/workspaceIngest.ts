@@ -17,7 +17,7 @@
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { readFileSync, statSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 import { relative } from 'node:path';
 import type {
   NexusArtifactDigest,
@@ -146,13 +146,21 @@ export function decomposeWorkspaceArtifacts(
 
   for (const relOrAbs of artifactPaths) {
     const resolved = sandbox.resolvePath(relOrAbs);
-    const st = statSync(resolved);
-    if (st.size > MAX_SANDBOX_PAYLOAD_BYTES) {
-      throw new Error(
-        `Artifact "${relOrAbs}" exceeds MAX_SANDBOX_PAYLOAD_BYTES (${st.size} > ${MAX_SANDBOX_PAYLOAD_BYTES}).`,
-      );
+    const fd = openSync(resolved, 'r');
+    let rawText: string;
+    try {
+      const st = fstatSync(fd);
+      if (st.size > MAX_SANDBOX_PAYLOAD_BYTES) {
+        throw new Error(
+          `Artifact "${relOrAbs}" exceeds MAX_SANDBOX_PAYLOAD_BYTES (${st.size} > ${MAX_SANDBOX_PAYLOAD_BYTES}).`,
+        );
+      }
+      const buf = Buffer.alloc(st.size);
+      const bytesRead = st.size > 0 ? readSync(fd, buf, 0, st.size, 0) : 0;
+      rawText = buf.subarray(0, bytesRead).toString('utf8');
+    } finally {
+      closeSync(fd);
     }
-    const rawText = readFileSync(resolved, 'utf8');
     const parsed = JSON.parse(rawText) as Record<string, unknown>;
     const posixPath = toPosixRelative(sandbox.rootRealPath, resolved);
     const contentSha256 = sha256Hex(canonicalizeSortedJson(parsed));
