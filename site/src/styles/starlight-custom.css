@@ -1,5 +1,15 @@
+/* Light tokens on :root — accent-high (#5b21b6) is ~8.98:1 on #fff,
+   and accent (#7c3aed) is ~5.70:1 with white sidebar text (>= 4.5:1 WCAG 2.1 AA). */
 :root {
+  --sl-color-accent-low: #ede9fe;
+  --sl-color-accent: #7c3aed;
+  --sl-color-accent-high: #5b21b6;
+  --sl-color-text-accent: var(--sl-color-accent-high);
+}
+
+:root[data-theme='dark'] {
   --sl-color-accent-low: #2e1065;
-  --sl-color-accent: #8b5cf6;
-  --sl-color-accent-high: #a78bfa;
+  --sl-color-accent: #7c3aed;
+  --sl-color-accent-high: #c4b5fd;
+  --sl-color-text-accent: var(--sl-color-accent-high);
 }
