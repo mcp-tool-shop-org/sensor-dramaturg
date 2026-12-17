@@ -26,6 +26,8 @@ export class CloudEndpointForbiddenError extends Error {
   }
 }
 
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+
 export function assertLocalOnlyOllamaConfig(host: string, model: string): void {
   const lowerHost = host.trim().toLowerCase();
   const lowerModel = model.trim().toLowerCase();
@@ -35,6 +37,19 @@ export function assertLocalOnlyOllamaConfig(host: string, model: string): void {
   }
   if (lowerModel.endsWith(':cloud') || lowerModel.endsWith('-cloud') || lowerModel.includes(':cloud-')) {
     throw new CloudEndpointForbiddenError(`model "${model}" targets a metered cloud model tag`);
+  }
+
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(host.trim());
+  } catch {
+    throw new CloudEndpointForbiddenError(`host "${host}" is not a valid loopback HTTP URL`);
+  }
+  const allowLan = process.env.SENSOR_DRAMATURG_ALLOW_LAN === 'true';
+  if (!allowLan && !LOOPBACK_HOSTS.has(parsedUrl.hostname.toLowerCase())) {
+    throw new CloudEndpointForbiddenError(
+      `host "${host}" is non-loopback (${parsedUrl.hostname}); set SENSOR_DRAMATURG_ALLOW_LAN=true only for a trusted LAN daemon`,
+    );
   }
 }
 

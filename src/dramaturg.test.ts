@@ -127,6 +127,12 @@ describe('@mcptoolshop/sensor-dramaturg v0.1.0 core & MCP suite', () => {
     expect(() => assertLocalOnlyOllamaConfig('https://ollama.com/api', 'qwen2.5:7b')).toThrow(
       CloudEndpointForbiddenError,
     );
+    expect(() => assertLocalOnlyOllamaConfig('https://custom-gateway.example.net', 'qwen2.5:7b')).toThrow(
+      CloudEndpointForbiddenError,
+    );
+    expect(() => assertLocalOnlyOllamaConfig('not-a-url', 'qwen2.5:7b')).toThrow(
+      CloudEndpointForbiddenError,
+    );
     expect(() => assertLocalOnlyOllamaConfig('http://127.0.0.1:11434', 'deepseek-v3:cloud')).toThrow(
       CloudEndpointForbiddenError,
     );
