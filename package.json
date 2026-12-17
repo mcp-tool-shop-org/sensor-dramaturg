@@ -16,8 +16,7 @@
     "sensor-dramaturg": "dist/cli.js"
   },
   "files": [
-    "dist/**/*.js",
-    "dist/**/*.d.ts",
+    "dist",
     "server.json",
     "README.md",
     "CHANGELOG.md",
