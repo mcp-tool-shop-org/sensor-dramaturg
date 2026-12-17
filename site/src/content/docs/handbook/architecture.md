@@ -1,22 +1,22 @@
 ---
 title: Architecture & Security
-description: Variant-scoped citation sanitization, Best-Worst Scaling contrast math, 6-stage text safety floor, and zero-egress threat model.
+description: Two-plane authority boundary, SQLite + 768-d RRF Nexus, Outbound Confidentiality Gate, Pre-BWS canon veto, and OSPS Level 3 supply chain.
 sidebar:
   order: 6
 ---
 
 ## Architectural Boundary with Storyboard OS
 
-Sensor Dramaturg is engineered around a strict **two-process separation of authority**:
+Sensor Dramaturg preserves a strict **separation of authoring authority**:
 
 ```
-┌────────────────────────────────────────┐      InspectedSubgraph       ┌────────────────────────────────────────┐
-│         @storyboard-os/mcp             │ ───────────────────────────► │     @mcptoolshop/sensor-dramaturg      │
-│  • WorkspaceSandbox fs.realpath guard  │                              │  • Pure in-memory stdio MCP server     │
-│  • 6-stage deterministic DAG layout    │ ◄─────────────────────────── │  • 12 dramaturg-voice/v1.0 personas    │
-│  • Schema & C2/C3 invariant gate       │   StoryboardPatchProposal    │  • Variant-scoped citation sanitizer   │
-│  • Writes .storyboard-patch.json only  │   (2..4 BWS-ranked variants) │  • BWS + 4D Canon + Voice Soundboard   │
-└──────────────────┬─────────────────────┘                              └────────────────────────────────────────┘
+┌────────────────────────────────────────┐   InspectedSubgraph    ┌──────────────────────────────────────────────────┐
+│         @storyboard-os/mcp             │ ─────────────────────► │         @mcptoolshop/sensor-dramaturg            │
+│  • WorkspaceSandbox fs.realpath guard  │                        │  • 12 dramaturg-voice/v1.0 personas (18/18 TTS)  │
+│  • 6-stage deterministic DAG layout    │ ◄───────────────────── │  • 4-Provider Router + Confidentiality Gate      │
+│  • Schema & C2/C3 invariant gate       │  StoryboardPatchProp   │  • Pre-BWS Canon Veto + Active Decisions BWS     │
+│  • Writes .storyboard-patch.json only  │  + OTIO Pacing Patch   │  • node:sqlite FTS5 + 768-d RRF Dramaturg Nexus  │
+└──────────────────┬─────────────────────┘                        └──────────────────────────────────────────────────┘
                    │
                    ▼  ("Link Folder" zero-egress FSA watcher, connect-src 'none')
 ┌────────────────────────────────────────┐
@@ -29,48 +29,27 @@ Sensor Dramaturg is engineered around a strict **two-process separation of autho
 
 ---
 
-## Sequential Variant-Scoped Sanitizer (`src/evidence/sanitizePitch.ts`)
+## Cross-Domain Dramaturg Nexus (`src/nexus/`)
 
-A classic bug in naive graph-patch validation is validating every operation strictly against the *initial* board snapshot — which falsely strips valid `add_connection` edges targeting a frame that was just added two operations earlier in the same variant. Conversely, pooling newly added IDs globally across all variants lets Variant B accidentally reference a frame that only exists in Variant A.
+Built directly on Node `>= 22.13.0` `node:sqlite` (`DatabaseSync` with `PRAGMA trusted_schema = OFF; PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;`) and pure-TypeScript 768-dimensional L2-normalized `Float32Array` vectors (zero native C++ addons):
 
-`sanitizeVariantOperationsAndCitations` resolves both hazards cleanly:
-
-1. Seeds `knownFrames` and `knownConnections` from `subgraph.frames` and `subgraph.connections`.
-2. Creates a **fresh per-variant ledger** (`introducedFrames`, `introducedConnections`, `removedFrames`, `removedConnections`) at the start of each variant.
-3. Steps through `variant.operations` sequentially:
-   - `add_frame`: verifies `frameId` is not already in `knownFrames` or `introducedFrames`, strips any LLM-hallucinated `position`/`size`, clamps `title` (`<=80`) and `summary` (`<=140`) through the 6-stage safety floor, and records `frameId` in `introducedFrames`.
-   - `add_connection`: accepts `fromFrameId` / `toFrameId` in `(knownFrames ∪ introducedFrames) \ removedFrames` and records `connectionId` in `introducedConnections`.
-   - `remove_frame`: moves `frameId` into `removedFrames` so later operations in the same variant cannot wire new edges to a deleted node.
-4. Drops any operation whose target fails membership and records exact counts in `SanitizedVariantReport`.
+1. **Spoiler Seawall Pre-Filtering:** Every `PersonaNexusOverlay` defines `forbiddenSources` (for example, Marketing personas block `cinematic:unreleasedSpoiler`, `rpg:authorOnlyNotes`, and `screenplay:ndaLocked`). Excluded tags are filtered in SQL `WHERE` before BM25 or vector cosine scoring and stripped from edge traversals (`0.0%` fuzz-verified leakage).
+2. **Reciprocal Rank Fusion ($k = 60$) & `embedder_id` Isolation:** Combines FTS5 `unicode61` BM25 rank $r_{\text{lex}}$ with 768-dim cosine rank $r_{\text{vec}}$ strictly within matching `embedder_id` partitions (`gemini-embedding-2:768`, `bge-base-en-v1.5:768`, `nomic-embed-text:768`), multiplied by each persona's domain boost:
+   $$\text{RRF}(d) = \left(\frac{1}{60 + r_{\text{lex}}(d)} + \frac{1}{60 + r_{\text{vec}}(d)}\right) \times B_{\text{persona}}(\text{domain}(d))$$
+3. **Cross-Domain Contradiction Audit & SHA-256 Receipts:** Every ingest records an append-only `NexusReceipt` (`bundleSha256`) and flags dead/absent speakers bound to shots, spoiler promotions in marketing touchpoints, unbacked `requiresProof` claims, and unguarded cross-zone continuity jumps.
 
 ---
 
-## Best-Worst Scaling (BWS) Contrast Engine (`src/bws.ts`)
+## Pre-BWS Canon Hard-Veto & Active Best-Worst Scaling
 
-To ensure authors receive genuinely different creative choices rather than three slight rewordings of the same beat, `scoreVariantsBws` measures pairwise distance $D(V_i, V_j) \in [0, 100]$ across four orthogonal axes:
-
-- **Operation-kind Jaccard distance ($30\%$):** Structural verb diversity (`add_frame`, `update_frame_content`, `remove_connection`, etc.).
-- **Target-frame Jaccard distance ($30\%$):** Which causal-cone nodes are touched or introduced.
-- **Net topology delta divergence ($20\%$):** Difference in $(\Delta \text{frames}, \Delta \text{edges})$.
-- **Persona & stance orthogonality ($20\%$):** Distinct `personaId` and `stanceLabel` lenses.
+1. **Sequential Variant-Scoped Sanitizer (`src/evidence/sanitizePitch.ts`):** Tracks newly introduced frame/connection IDs per variant so intra-variant wiring succeeds while cross-variant leakage and hallucinated IDs are stripped.
+2. **Shadow-Subgraph Canon Veto (`src/integrations/tasteEngine.ts`):** Before ranking, `applyPatchOperationsToShadowSubgraph` simulates each candidate variant and vetoes any variant introducing a new `must_not` canon blocker, backfilling taboo-clean repair variants so Feature Pass C3's `2..4` variant floor never breaks.
+3. **Active BWS (`src/bws.ts`):** Blends pairwise structural Jaccard distinctiveness with 0-output-token calibrated `choice` probabilities from Google Gemini's Decisions API (`gemini-decision-1`) when `neon` is active.
 
 ---
 
-## Six-Stage Text Safety & Hygiene Floor (`src/safety.ts`)
+## Threat Model & OSPS Baseline Level 3 Posture
 
-Every generated string passing into critiques, C2 card titles/summaries, inspector payloads, or SSML-lite Voice Soundboard directives traverses six deterministic stages:
-
-1. **Unicode NFKC normalization**
-2. **Zero-width & bidi-override character stripping**
-3. **ASCII/C1 control-character removal**
-4. **Confusable homoglyph normalization**
-5. **Single-line whitespace collapsing & C2 byte/character length clamping** (`80` / `140` chars)
-6. **XML/SSML entity escaping (`escapeVoiceMarkup`)** on all spoken table-read text so untrusted frame titles can never inject arbitrary markup tags into downstream TTS engines.
-
----
-
-## Threat Model & Supply-Chain Posture
-
-- **Zero disk writes & zero telemetry:** The server never imports `fs.writeFile*` in runtime paths and emits zero analytics.
-- **Loopback confinement:** `assertLocalOnlyOllamaConfig` blocks `:cloud` models, `ollama.com`, and non-loopback hosts by default.
-- **Provenance & static analysis:** Published via GitHub Actions OIDC Trusted Publishing with Sigstore SLSA provenance attestations, guarded by 40-char SHA-pinned workflows, linear-time $O(N)$ parsers (CodeQL `javascript-typescript` `0` alerts), and `>= 80%` branch / `>= 90%` statement Vitest V8 coverage.
+- **Zero-hijack local defaults & Confidentiality Gate:** Defaults to `deterministic` (`0` sockets); outbound `neon`/`colab` prompts pass an $O(N)$ linear Confidentiality Gate (`CONFIDENTIAL_TAG_KEYS`, `EMBARGO UNTIL`, secret prefixes, PII) and TLS check.
+- **Confinement & SSRF protection:** `WorkspaceSandbox` enforces `fs.realpathSync` containment; optional Voice Soundboard sidecar URLs enforce strict loopback `:11435` host validation.
+- **Provenance, SBOM & OpenVEX:** Published via GitHub Actions OIDC Trusted Publishing with Sigstore SLSA v1 provenance, CycloneDX SBOM (`sensor-dramaturg.cdx.json`), `SHA256SUMS.txt`, `SUPPORT.md`, `.github/security-insights.yml`, and `vex/openvex.json`.

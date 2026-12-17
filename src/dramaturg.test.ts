@@ -274,7 +274,7 @@ describe('@mcptoolshop/sensor-dramaturg core & MCP suite', () => {
 
     try {
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(8);
+      expect(tools).toHaveLength(11);
       expect(tools.map(t => t.name).sort()).toEqual([...DRAMATURG_TOOL_NAMES].sort());
       for (const tool of tools) {
         expect(tool.annotations?.openWorldHint).toBe(false);

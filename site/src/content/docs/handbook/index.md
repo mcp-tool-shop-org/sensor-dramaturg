@@ -7,7 +7,7 @@ sidebar:
 
 **Sensor Dramaturg** (`@mcptoolshop/sensor-dramaturg`, Official MCP Registry `io.github.mcp-tool-shop-org/sensor-dramaturg`) is the read-only creative writers-room companion to **[Storyboard OS](https://github.com/mcp-tool-shop-org/storyboard-os)** (`v1.8.0+`).
 
-Where `@storyboard-os/mcp` acts as the deterministic **structural governor** — owning `.storyboard.json` Project Packs, schema enforcement, DAG auto-layout, and Post-C4 engine exports — `sensor-dramaturg` acts as the **creative dramaturg**: critiquing causal cones through 12 inhabited vertical personas, pitching 2–4 contrastive story variants ranked via Best-Worst Scaling (BWS), auditing 4D canon drift, and generating Voice Soundboard table-read cues.
+Where `@storyboard-os/mcp` acts as the deterministic **structural governor** — owning `.storyboard.json` Project Packs, schema enforcement, DAG auto-layout, and Post-C4 engine exports — `sensor-dramaturg` (`v0.2.0`) acts as the **creative dramaturg**: critiquing causal cones through 12 inhabited vertical personas, querying a `node:sqlite` + 768-dim Reciprocal Rank Fusion (`k=60`) Cross-Domain Nexus with SQL spoiler seawalls, pitching 2–4 contrastive story variants ranked via Active Best-Worst Scaling (BWS) with Pre-BWS canon hard-vetoes, and generating `@mcptoolshop/voice-soundboard-core` table-read batches, OpenTimelineIO (`Timeline.1`) timelines, and C3 pacing patches across 4 selectable providers (`deterministic`, `ollama`, `neon`/Google Gemini 4, and `colab`).
 
 ## Why Split Governor and Dramaturg?
 
@@ -33,7 +33,7 @@ Sensor Dramaturg solves both by operating strictly **in memory** over bounded `I
 
 ## Next Steps
 
-- **[Getting Started](../getting-started/)** — Connect `@storyboard-os/mcp` and `@mcptoolshop/sensor-dramaturg` in Claude Desktop, Claude Code, Cursor, VS Code, or Tool Compass.
-- **[Vertical Personas](../personas/)** — Explore all 12 five-layer `dramaturg-voice/v1.0` character profiles.
-- **[Workflows & Usage](../usage/)** — Walk through causal-cone critique, BWS variant pitching, C2 inspector punch-ups, canon checks, and Voice Soundboard table reads.
-- **[MCP Tool Reference](../reference/)** — Full input/output schemas and 4-hint `ToolAnnotations` for all 8 tools.
+- **[Getting Started](../getting-started/)** — Connect `@storyboard-os/mcp` and `@mcptoolshop/sensor-dramaturg` via `sensor-dramaturg compass` in Claude Desktop, Claude Code, Cursor, VS Code, or Tool Compass.
+- **[Vertical Personas](../personas/)** — Explore all 12 five-layer `dramaturg-voice/v1.0` character profiles, approved Kokoro/Piper voices, and Nexus spoiler seawalls.
+- **[Workflows & Usage](../usage/)** — Walk through Cross-Domain Nexus retrieval, causal-cone critique, Active BWS variant pitching, C2 inspector punch-ups, canon checks, and Voice Soundboard table reads.
+- **[MCP Tool Reference](../reference/)** — Full input/output schemas and dynamic 4-hint `ToolAnnotations` for all 11 tools.

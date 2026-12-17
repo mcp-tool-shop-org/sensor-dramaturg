@@ -1,19 +1,19 @@
 ---
 title: Getting Started
-description: Install and wire @mcptoolshop/sensor-dramaturg alongside @storyboard-os/mcp in any MCP client.
+description: Install and wire @mcptoolshop/sensor-dramaturg v0.2.0 alongside @storyboard-os/mcp in any MCP client.
 sidebar:
   order: 1
 ---
 
 ## Requirements
 
-- **Node.js** `>= 22.13.0`
+- **Node.js** `>= 22.13.0` (includes built-in `node:sqlite` for the Cross-Domain Dramaturg Nexus)
 - **Companion server (recommended):** `@storyboard-os/mcp` `>= 1.8.0` for slicing `.storyboard.json` Project Packs and writing reviewed `.storyboard-patch.json` proposals
-- **Optional local LLM:** [Ollama](https://ollama.com) running locally on loopback (`127.0.0.1:11434`) with a model such as `qwen2.5:7b` (`$0.00` cloud spend; deterministic offline mode works immediately with no model installed)
+- **Inference choice:** Works out of the box in `deterministic` mode (`$0.00`, zero network sockets), or connects to local loopback [Ollama](https://ollama.com) (`ollama`), Google Gemini 4 (`neon`), or Google Colab GPUs (`colab`)
 
 ## 1. Two-Server MCP Configuration
 
-Add both `storyboard` and `dramaturg` to your MCP client configuration (`claude_desktop_config.json`, `.cursor/mcp.json`, or `.vscode/mcp.json`):
+Add both `storyboard` and `dramaturg` to your MCP client configuration (`claude_desktop_config.json`, Antigravity `mcp_config.json`, `.cursor/mcp.json`, or `.vscode/mcp.json`):
 
 ```json
 {
@@ -30,7 +30,13 @@ Add both `storyboard` and `dramaturg` to your MCP client configuration (`claude_
     },
     "dramaturg": {
       "command": "npx",
-      "args": ["-y", "@mcptoolshop/sensor-dramaturg"],
+      "args": [
+        "-y",
+        "@mcptoolshop/sensor-dramaturg",
+        "--workspace",
+        "/absolute/path/to/storyboards",
+        "--allow-write"
+      ],
       "env": {
         "SENSOR_DRAMATURG_PROVIDER": "deterministic"
       }
@@ -39,74 +45,70 @@ Add both `storyboard` and `dramaturg` to your MCP client configuration (`claude_
 }
 ```
 
-### Progressive Gateway via Tool Compass (`v2.6.0+`)
+### Progressive Gateway via `sensor-dramaturg compass` (`v2.6.4+`)
 
-If you run the full MCP Tool Shop creative suite (`storyboard-os`, `sensor-dramaturg`, `world-forge`, `voice-soundboard-mcp`, and `sensor-humor`), generate a unified progressive gateway configuration in one command:
+Generate a unified Tool Compass semantic gateway manifest (`writers-room`, `creative-worlds`, `solo`, or `full-studio`) or client snippet directly from the CLI:
 
 ```bash
-npx -y @storyboard-os/sidecar compass --mode creative-worlds --client claude-desktop
+# Emit a 4-server writers-room gateway manifest using Intel NPU embeddings
+npx -y @mcptoolshop/sensor-dramaturg compass --mode writers-room --embedder npu --workspace ./packs
+
+# Emit a ready-to-paste MCP client snippet
+npx -y @mcptoolshop/sensor-dramaturg compass --client antigravity --runner npx
 ```
 
 ## 2. Your First Writers-Room Loop
 
-Once connected, run the three-step causal-cone loop:
-
 ### Step A — Set Your Vertical & Writers-Room Ensemble
 
-Call `dramaturg_mode_set` to pick the active Storyboard OS vertical (`rpg`, `marketing`, `cinematic`, or `screenplay`), up to 4 personas, and an optional canon bundle:
+Call `dramaturg_mode_set` to select the active Storyboard OS vertical (`rpg`, `marketing`, `cinematic`, or `screenplay`), up to 4 personas, autonomy tier (`0..3`), and optional Taste Engine canon rules:
 
 ```json
 {
-  "domain": "rpg",
+  "domainId": "rpg",
   "personaIds": ["quest-architect", "grimdark-lorekeeper", "reactive-psychologist"],
-  "autonomyLevel": 2,
-  "canon": {
-    "title": "Ashfall Compact",
-    "doctrineKeywords": ["iron-ration", "oath-debt", "ash-tithe"],
-    "bannedTropes": ["amnesia", "chosen-one prophecy"],
-    "requiredTerminology": ["Compact", "Warden"]
+  "autonomy": 2,
+  "canonBundle": {
+    "canonId": "canon-ashfall",
+    "version": "1.0.0",
+    "domainId": "rpg",
+    "rules": [
+      {
+        "ruleId": "no-chosen-one",
+        "dimension": "doctrineAlignment",
+        "polarity": "must_not",
+        "statement": "Beats must not introduce \"chosen prophecy\" tropes."
+      }
+    ]
   }
 }
 ```
 
-### Step B — Slice a Causal Cone & Pitch Contrastive Variants
+### Step B — Slice a Causal Cone, Query Nexus & Pitch Variants
 
-1. Call `storyboard_inspect_subgraph` on `@storyboard-os/mcp` around a bottleneck frame (for example `focusFrameIds: ["frame_bridge_parley"]`, `hops: 2`, `direction: "causal_cone"`).
-2. Pass the returned `subgraph` into `dramaturg_pitch_variants`:
+1. Call `storyboard_inspect_subgraph` on `@storyboard-os/mcp` around a bottleneck frame (`focusFrameIds: ["frame_bridge_parley"]`, `hops: 2`).
+2. Optionally index or query cross-domain lore via `dramaturg_nexus_ingest` and `dramaturg_nexus_query`.
+3. Pass `subgraph` into `dramaturg_pitch_variants`:
 
 ```json
 {
-  "projectId": "proj_ashfall_act1",
   "subgraph": "<InspectedSubgraph from storyboard_inspect_subgraph>",
   "variantCount": 3,
-  "creativeGoal": "Turn the bridge bottleneck into three morally distinct faction bargains"
+  "goal": "Turn the bridge bottleneck into three morally distinct faction bargains"
 }
 ```
 
-`dramaturg_pitch_variants` returns:
-- `variants`: 3 distinct operations lists, each tagged with `personaId` and `stanceLabel` (e.g., `[quest-architect]` · `Fail-Forward Detour`), with zero pixel coordinates required.
-- `bwsRanking`: Best-Worst Scaling contrast score (`0..100`), recommended best/most-orthodox pair, and pairwise divergence matrix.
-- `patchProposal`: A ready-to-submit `storyboard-os.patch-proposal` (`schemaVersion: "1.0.0"`) locked to `subgraph.canonicalBoardDigest`.
+`dramaturg_pitch_variants` pre-tests every candidate on a shadow subgraph against `must_not` canon blockers, ranks `2..4` distinct alternatives via Active Best-Worst Scaling, and returns a drop-in `patchProposal` (`kind: "storyboard-patch-proposal"`, `schemaVersion: 1`) with `position`/`size` omitted for Storyboard OS 6-stage DAG auto-layout.
 
-### Step C — Write & Review Live in the Browser
+### Step C — Table-Read & Review Live in the Browser
 
-Pass `pitch.patchProposal` directly into `storyboard_propose_patch`:
-
-```json
-{
-  "pack": "ashfall-act1.storyboard.json",
-  "proposal": "<pitch.patchProposal>",
-  "out": "bridge-bargains.storyboard-patch.json"
-}
-```
-
-If you clicked **Link Folder** inside the Storyboard OS browser editor, the `"Link Folder"` live-watch state machine detects `bridge-bargains.storyboard-patch.json` within `1.5s`, displays the WCAG 2.1 AA `[personaId]` and `[stanceLabel]` badges in `PatchReviewDrawer`, previews the auto-laid-out frames side-by-side, and commits your chosen variant onto the 50-step Undo/Redo stack (`Ctrl+Z` reverts in one keystroke).
+- Run `dramaturg_table_read` to generate 18/18 disjoint Kokoro/Piper Voice Soundboard cues, `SHIP_LIMITS` `batches[]`, an OpenTimelineIO (`Timeline.1`) dual-dialogue reference timeline, and an automatic 2-variant `pacingPatchProposal` if spoken lines overrun authored shot timing.
+- Pass `patchProposal` (or `pacingPatchProposal`) into `storyboard_propose_patch` and review variants side-by-side in Storyboard OS's browser `PatchReviewDrawer` (`Ctrl+Z` reversible).
 
 ## 3. CLI Smoke Verification
-
-Verify the installed binary directly from your terminal:
 
 ```bash
 npx -y @mcptoolshop/sensor-dramaturg --version
 npx -y @mcptoolshop/sensor-dramaturg --help
+npx -y @mcptoolshop/sensor-dramaturg compass --help
 ```

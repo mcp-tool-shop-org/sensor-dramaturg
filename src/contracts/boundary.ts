@@ -180,26 +180,44 @@ export interface DramaturgFinding {
   readonly citations: readonly EvidenceCitation[];
 }
 
+export type DramaturgInferenceBackend =
+  | 'neon-gemini'
+  | 'colab-ollama'
+  | 'ollama-local'
+  | 'deterministic-fallback';
+
 export interface DramaturgCritiqueOutput {
   readonly projectId: string;
   readonly domainId: DramaturgDomain;
   readonly canonicalBoardDigest: string;
   readonly subgraphDigest: string;
   readonly activePersonaIds: readonly string[];
-  readonly inferenceBackend: 'ollama-local' | 'deterministic-fallback';
+  readonly inferenceBackend: DramaturgInferenceBackend;
+  readonly provider?: string;
+  readonly model?: string;
+  readonly degraded?: boolean;
+  readonly degradedReason?: string;
+  readonly advisories?: readonly string[];
   readonly findings: readonly DramaturgFinding[];
   readonly strippedHallucinatedIds: readonly string[];
 }
 
 export interface DramaturgPitchVariantsOutput {
   readonly canonicalBoardDigest: string;
-  readonly inferenceBackend: 'ollama-local' | 'deterministic-fallback';
+  readonly inferenceBackend: DramaturgInferenceBackend;
+  readonly provider?: string;
+  readonly model?: string;
+  readonly degraded?: boolean;
+  readonly degradedReason?: string;
+  readonly advisories?: readonly string[];
   /** Ready to pass 1:1 into `storyboard_propose_patch` (2..4 contrastive variants, C2 compliant). */
   readonly patchProposal: DramaturgPatchProposalEnvelope;
   /** Per-variant verified evidence ledger (preserving newly added frame/connection IDs). */
   readonly variantEvidence: Readonly<Record<string, readonly EvidenceCitation[]>>;
   /** Best-Worst Scaling (BWS) contrastive diversity score in [0, 100]. */
   readonly bwsContrastScore: number;
+  readonly bwsMethod?: 'deterministic-jaccard' | 'gemini-decisions-active';
+  readonly vetoedCanonVariantIds?: readonly string[];
   readonly strippedHallucinatedIds: readonly string[];
 }
 
@@ -207,7 +225,11 @@ export interface DramaturgPunchUpOutput {
   readonly canonicalBoardDigest: string;
   readonly frameId: string;
   readonly personaId: string;
-  readonly inferenceBackend: 'ollama-local' | 'deterministic-fallback';
+  readonly inferenceBackend: DramaturgInferenceBackend;
+  readonly provider?: string;
+  readonly model?: string;
+  readonly degraded?: boolean;
+  readonly degradedReason?: string;
   /** C2-safe inspector `content.*` field rewrites (never bloated onto card glance titles). */
   readonly contentPatch: Readonly<Record<string, unknown>>;
   readonly suggestedTitle?: string;

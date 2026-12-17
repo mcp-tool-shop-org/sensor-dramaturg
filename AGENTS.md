@@ -4,12 +4,15 @@ Operating contract for coding agents contributing to `mcp-tool-shop-org/sensor-d
 
 ## Scope & Authority Boundaries
 
-- **Pure in-memory stdio MCP companion:** `@mcptoolshop/sensor-dramaturg` operates exclusively in memory over `InspectedSubgraph` payloads from `@storyboard-os/mcp` (`storyboard_inspect_subgraph`). Never add tools or code paths that read, write, or mutate `.storyboard.json` Project Packs on disk.
+- **Feature Pass C3 non-mutation companion:** `@mcptoolshop/sensor-dramaturg` never reads, writes, or mutates `.storyboard.json` Project Packs on disk. Optional Dramaturg Nexus persistence (`dramaturg_nexus_ingest` / `dramaturg_nexus_query`) writes strictly to `<workspace>/.dramaturg-nexus/nexus.sqlite` inside `WorkspaceSandbox` (`fs.realpathSync` confinement) and only when `--workspace <dir>` and `--allow-write` are explicitly passed.
 - **Feature Pass C2 & C3 invariants:**
   - **C2 (Glanceable cards):** Frame `title` (`<= 80` chars) and `summary` (`<= 140` chars) must remain single-line and control-character-free (`src/safety.ts`). Rich prose belongs in `content.*` (`update_frame_content`).
-  - **C3 (Contrastive human-gated patches):** Structural pitches must return `2..4` genuinely distinct variants (`dramaturg_pitch_variants`) omitting `position` and `size` on `add_frame` so `@storyboard-os/core` `hydratePatchProposalLayout` computes collision-free 8px-snapped coordinates.
-- **Zero cloud spend & loopback confinement (`src/ollama.ts`):** `CLOUD_ENDPOINT_FORBIDDEN` blocks `:cloud` / `-cloud` model tags, `ollama.com`, and non-loopback hosts unless `SENSOR_DRAMATURG_ALLOW_LAN=true`. Never weaken this guard.
-- **Mandarin tonal protection (`src/integrations/voiceSoundboard.ts`):** Kokoro Mandarin voices (`zf_*`, `zm_*`) must always clamp `pitchShiftSemitones` to `0`.
+  - **C3 (Contrastive human-gated patches):** Structural pitches must return `2..4` genuinely distinct variants (`dramaturg_pitch_variants`) pre-vetted against Taste Engine `must_not` canon blockers and omitting `position` and `size` on `add_frame` so `@storyboard-os/core` `hydratePatchProposalLayout` computes collision-free 8px-snapped coordinates.
+- **4-Provider hygiene & Confidentiality Gate (`src/providers/`, `src/ollama.ts`):**
+  - Default provider is `deterministic` (`openWorldHint: false`, `0` sockets); ambient `GEMINI_API_KEY` / `GOOGLE_API_KEY` must never hijack local execution.
+  - `CLOUD_ENDPOINT_FORBIDDEN` blocks `:cloud` / `-cloud` Ollama model tags, `ollama.com`, and non-loopback Ollama hosts unless `SENSOR_DRAMATURG_ALLOW_LAN=true`.
+  - Every `neon` (Google Gemini 4 Interactions / Decisions / `gemini-embedding-2`) and `colab` (`@mcptoolshop/colab-compute`) outbound call must pass `checkOutboundConfidentiality()` ($O(N)$ linear scan, zero polynomial regexes) before opening a socket.
+- **18/18 Zero-Collision Voices & Mandarin Tonal Guard (`src/integrations/voiceSoundboard.ts`):** All 12 persona Kokoro voices must belong to `APPROVED_VOICE_IDS` from `@mcptoolshop/voice-soundboard-core`, remain 100% disjoint from `sensor-humor`'s 6 `MOOD_TO_KOKORO_VOICE` voices, and clamp `pitchSemitones` to `0` for `zf_*` / `zm_*` Mandarin voices.
 
 ## Verification Gates (Required Before Any Commit or Tag)
 

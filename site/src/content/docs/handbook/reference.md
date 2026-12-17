@@ -1,114 +1,69 @@
 ---
 title: MCP Tool Reference
-description: Complete schema, annotation, and output reference for all 8 Sensor Dramaturg MCP tools.
+description: Complete schema, dynamic annotation, and output reference for all 11 Sensor Dramaturg v0.2.0 MCP tools.
 sidebar:
   order: 5
 ---
 
-All 8 tools on `@mcptoolshop/sensor-dramaturg` declare complete 4-hint MCP `ToolAnnotations` (`readOnlyHint`, `destructiveHint: false`, `idempotentHint`, `openWorldHint: false`) and return both human-readable JSON text and typed `structuredContent`.
+All 11 tools on `@mcptoolshop/sensor-dramaturg` declare complete 4-hint MCP `ToolAnnotations` (`readOnlyHint`, `destructiveHint: false`, `idempotentHint: true`, and dynamic `openWorldHint` reflecting whether a cloud provider/embedder is active) and return typed `structuredContent`.
 
 ---
 
-## Tool Matrix
+## Tool Matrix (11 Tools)
 
-| Tool | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
+| Tool | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` (`deterministic`/`ollama` → `neon`/`colab`) |
 |---|:---:|:---:|:---:|:---:|
 | `dramaturg_mode_set` | `false` | `false` | `true` | `false` |
 | `dramaturg_mode_get` | `true` | `false` | `true` | `false` |
-| `dramaturg_critique_subgraph` | `true` | `false` | `true` | `false` |
-| `dramaturg_pitch_variants` | `true` | `false` | `false` | `false` |
-| `dramaturg_punch_up_inspector` | `true` | `false` | `false` | `false` |
+| `dramaturg_status` | `true` | `false` | `true` | `false` → `true` |
+| `dramaturg_critique_subgraph` | `true` | `false` | `true` | `false` → `true` |
+| `dramaturg_pitch_variants` | `true` | `false` | `true` | `false` → `true` |
+| `dramaturg_punch_up_inspector` | `true` | `false` | `true` | `false` → `true` |
 | `dramaturg_motif_track` | `true` | `false` | `true` | `false` |
-| `dramaturg_canon_check` | `true` | `false` | `true` | `false` |
+| `dramaturg_canon_check` | `true` | `false` | `true` | `false` → `true` |
 | `dramaturg_table_read` | `true` | `false` | `true` | `false` |
+| `dramaturg_nexus_ingest` | `false` | `false` | `true` | `false` → `true` (cloud embedder) |
+| `dramaturg_nexus_query` | `true` | `false` | `true` | `false` → `true` (cloud embedder) |
 
 ---
 
-## 1. `dramaturg_mode_set`
+## Session & Diagnostics
 
-Configures the in-memory session state for the active vertical, ensemble personas, autonomy tier, and optional canon rules.
+- **`dramaturg_mode_set`**: Configure `domainId`, `personaIds` (`1..4`), `autonomy` (`0..3`), `forceLocalOnly` (triggers `notifications/tools/list_changed`), and `canonBundle`.
+- **`dramaturg_mode_get`**: Inspect current `DramaturgSessionState`, active provider/model/embedder, and all 12 personas with their disjoint Kokoro & Piper voice IDs.
+- **`dramaturg_status`**: Report 4-provider posture, circuit-breaker states (`neonOpen`, `colabOpen`, `ollamaOpen`), Gemini Decisions/Embedding configuration, Colab CU usage snapshot, Nexus workspace status, and optional `probeLive: true` reachability check.
 
-- **Inputs:**
-  - `domain` (`"rpg" | "marketing" | "cinematic" | "screenplay"`, required)
-  - `personaIds` (`string[]`, optional, `1..4` valid persona IDs; defaults to the vertical's 3 specialist personas)
-  - `autonomyLevel` (`0 | 1 | 2 | 3`, optional, default `2`)
-  - `canon` (`CanonBundle`, optional: `title`, `doctrineKeywords`, `bannedTropes`, `requiredTerminology`, `characterVoices`)
-- **Output:** Current `DramaturgSessionState` + resolved `dramaturg-voice/v1.0` persona summaries.
+## Dramaturgical Critique, Pitching & Canon
 
-## 2. `dramaturg_mode_get`
+- **`dramaturg_critique_subgraph`**: Multi-persona diagnostic findings (`structural_risk`, `pacing_drag`, `gate_deadlock`, `craft_note`) over an `InspectedSubgraph` with server-side hallucinated-citation stripping and persona `forbiddenSources` scrubbing.
+- **`dramaturg_pitch_variants`**: Pre-tests candidate variants on a shadow subgraph against Taste Engine `must_not` canon blockers (`vetoedCanonVariantIds`), backfills taboo-clean repair variants if needed, ranks `2..4` distinct alternatives via Active Best-Worst Scaling (`bwsMethod: "deterministic-jaccard" | "gemini-decisions-active"`), and emits a C3 `patchProposal` (`kind: "storyboard-patch-proposal"`, `schemaVersion: 1`).
+- **`dramaturg_punch_up_inspector`**: Rewrites deep `content.*` fields and C2-safe single-line `suggestedTitle` (`<= 80`) / `suggestedSummary` (`<= 140`) for a specific `frameId`.
+- **`dramaturg_motif_track`**: Audits setup → echo → payoff progression across frames (`resolved`, `dangling_setup`, `unearned_payoff`, `closureRatio`).
+- **`dramaturg_canon_check`**: Evaluates `doctrineAlignment`, `continuityCoherence`, `voiceDistinctiveness`, and `thematicPayoff` with harmonic weakest-dimension penalties and optional 0-output-token Gemini Decisions API rubric calibration (`gemini-decisions-4d`).
 
-Returns the active `DramaturgSessionState`, the full list of available personas for the active vertical, and the validated inference provider configuration (`deterministic` or loopback `ollama`).
+## Voice Soundboard & OTIO Table Reads
 
-## 3. `dramaturg_critique_subgraph`
+- **`dramaturg_table_read`**: Emits `cues[]` (`ComedicVoiceDirectiveV2` + `MusicalVoiceDirective`, `ssmlValid`, `estimatedDurationSeconds`), `SHIP_LIMITS`-safe `batches[]` (`<= 11,500` chars / `<= 50` cues), an OpenTimelineIO (`Timeline.1`) dual-dialogue reference timeline (`A1_Dialogue_Primary` + `A2_Dialogue_DualOverlap`), `pacingOverruns[]`, and a 2-variant C3 `pacingPatchProposal` (`var-expand-shot-timing` vs `var-trim-dialogue-economy`).
 
-Runs multi-persona structural diagnostics over a bounded `InspectedSubgraph`.
+## Cross-Domain Dramaturg Nexus
 
-- **Inputs:**
-  - `subgraph` (`InspectedSubgraph` from `storyboard_inspect_subgraph`, required)
-  - `personaIds` (`string[]`, optional override)
-  - `focusQuestion` (`string`, optional creative question)
-- **Output:**
-  - `notes[]`: `{ personaId, stanceLabel, severity, diagnosis, prescription, citedFrameIds, citedConnectionIds }`
-  - `sanitizationReport`: `{ strippedCitations }` (guaranteed `0` hallucinated IDs in `notes[]`)
-
-## 4. `dramaturg_pitch_variants`
-
-Generates `2..4` contrastive Feature Pass C3 variants and wraps them in a `StoryboardPatchProposal` (`kind: "storyboard-os.patch-proposal"`, `schemaVersion: "1.0.0"`).
-
-- **Inputs:**
-  - `projectId` (`string`, required)
-  - `subgraph` (`InspectedSubgraph`, required)
-  - `variantCount` (`2 | 3 | 4`, default `3`)
-  - `creativeGoal` (`string`, optional)
-  - `personaIds` (`string[]`, optional)
-  - `targetStoryboardId` (`string`, optional — used for multi-reel Cinematic packs)
-- **Output:**
-  - `patchProposal`: Drop-in input for `storyboard_propose_patch` (`basePackDigest` bound to `subgraph.canonicalBoardDigest`, `position`/`size` omitted on `add_frame` for Storyboard OS DAG auto-layout)
-  - `bwsRanking`: `{ contrastScore, bestVariantId, mostOrthodoxVariantId, lowContrastWarning, pairwiseScores }`
-  - `variantReports[]`: Per-variant `introducedFrameIds`, `introducedConnectionIds`, and stripped operation counts
-
-## 5. `dramaturg_punch_up_inspector`
-
-Produces `2..3` C2-compliant inspector `content.*` enrichment variants (`update_frame_content` + clamped `update_frame_meta`) for targeted frames.
-
-- **Inputs:** `projectId`, `subgraph`, `targetFrameIds` (`1..10` frame IDs in `subgraph`), `direction` (optional).
-- **Output:** Contrastive `patchProposal` + C2 single-line compliance report (`title <= 80`, `summary <= 140`).
-
-## 6. `dramaturg_motif_track`
-
-Audits setup → echo → payoff progression across `subgraph.frames`.
-
-- **Inputs:** `subgraph`, `motifs` (`string[]`, `1..12` motif keywords or symbols).
-- **Output:** Per-motif trajectory (`occurrences[]`, `arcStatus: "complete" | "dangling_setup" | "unearned_payoff" | "absent"`, and remediation advice).
-
-## 7. `dramaturg_canon_check`
-
-Scores 4D Taste Engine canon adherence.
-
-- **Inputs:** `subgraph`, `canon` (optional override of session `CanonBundle`).
-- **Output:** `dimensions` (`doctrineAlignment`, `continuityCoherence`, `voiceDistinctiveness`, `thematicPayoff`), harmonic-penalized `compositeScore` (`0..100`), `verdict` (`"pass" | "warn" | "block"`), and `violations[]` citing exact `frameId`s.
-
-## 8. `dramaturg_table_read`
-
-Compiles spoken performance cues and vocal prosody directives for `@mcptoolshop/voice-soundboard-mcp`.
-
-- **Inputs:** `subgraph`, `voiceOverrides` (`Record<string, string>`, optional speaker-to-voice map), `pacingScale` (`0.75..1.35`, default `1.0`).
-- **Output:**
-  - `cues[]`: `{ cueIndex, frameId, speaker, text, comedicDirective: ComedicVoiceDirectiveV2, musicalDirective: MusicalVoiceDirective }`
-  - `cast`: Speaker-to-Kokoro/Piper voice map
-  - `dialogueScript`: Multi-line script formatted directly for `voice-soundboard-mcp` dialogue tools
+- **`dramaturg_nexus_ingest`**: Indexes `subgraph`, `canonBundle`, or explicit cross-domain `nodes[]` (`rpg`, `marketing`, `cinematic`, `screenplay`, `world-forge`, `canon`) and `edges[]` (7 typed predicates) into `<workspace>/.dramaturg-nexus/nexus.sqlite`, returning a SHA-256 `NexusReceipt` and `contradictions[]` (`dryRun: true` supported in read-only mode).
+- **`dramaturg_nexus_query`**: Runs hybrid SQLite FTS5 BM25 + 768-dim `Float32Array` cosine Reciprocal Rank Fusion (`k=60`) weighted by `PersonaNexusOverlay` and pre-filtered in SQL `WHERE` against `forbiddenSources` spoiler seawalls.
 
 ---
 
-## Structured Error Envelope
+## Structured Category B Error Envelope
 
-Invalid inputs or forbidden cloud configurations never crash the stdio process; they return `isError: true` with:
+Errors never crash the stdio process; tools return `isError: true` with actionable hints:
 
 ```json
 {
-  "code": "DRAMATURG_TOOL_ERROR",
-  "message": "Clear human-readable explanation",
-  "hint": "Actionable remediation hint",
-  "retryable": false
+  "ok": false,
+  "error": {
+    "code": "WORKSPACE_NOT_CONFIGURED",
+    "message": "No workspace directory configured for Dramaturg Nexus.",
+    "hint": "Pass --workspace <dir> on the CLI or set SENSOR_DRAMATURG_WORKSPACE to an existing project directory.",
+    "retryable": false
+  }
 }
 ```

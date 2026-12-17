@@ -3,20 +3,35 @@
 
 // ─── @mcptoolshop/sensor-dramaturg — src/integrations/tasteEngine.ts ─────────
 //
-// Phase 5 `@mcptoolshop/taste-engine` 4D Canon Scoring integration
-// (`dramaturg_canon_check`):
+// `@mcptoolshop/taste-engine` 4D Canon Scoring & Pre-BWS Shadow Veto:
 //   - 4 orthogonal canon dimensions (`doctrineAlignment`, `continuityCoherence`,
 //     `voiceDistinctiveness`, `thematicPayoff`) + weighted harmonic-penalized
 //     `compositeScore` + `passGate`.
-//   - Server-side strips any violation whose `frameIds` do not ground in the
-//     inspected subgraph (`>= 1` existing frameId required).
-//   - Dynamically uses `@mcptoolshop/taste-engine` when installed locally, with
-//     a deterministic zero-cloud rubric fallback.
+//   - Optional 0-output-token calibrated rubric evaluation via Google Gemini
+//     Decisions API (`POST /v1beta/decisions`, `gemini-decision-1`) when `neon`
+//     is active and Confidentiality Gate passes, while ALWAYS preserving hard
+//     rule-backed `must_not` taboo blocker checks.
+//   - `applyPatchOperationsToShadowSubgraph`: simulates C3 `DramaturgPatchOperation[]`
+//     on an isolated in-memory shadow copy so `dramaturg_pitch_variants` can
+//     veto canon-breaking variants BEFORE BWS ranking.
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { DramaturgDomain, InspectedSubgraphInput } from '../contracts/boundary.js';
+import type {
+  AnnotatedSubgraphFrameInput,
+  DramaturgDomain,
+  DramaturgPatchOperation,
+  InspectedSubgraphInput,
+  MinimalSubgraphConnection,
+} from '../contracts/boundary.js';
 import { buildExistingEvidenceSet } from '../evidence/sanitizePitch.js';
+import { checkOutboundConfidentiality } from '../providers/confidentiality.js';
+import { getProvider } from '../providers/config.js';
+import {
+  evaluateDecisionsNeon,
+  hasGeminiApiKey,
+  isDecisionsApiEnabled,
+} from '../providers/neon.js';
 import { clampSingleLineC2 } from '../safety.js';
 
 export type CanonDimension4D =
@@ -63,7 +78,10 @@ export interface CanonDriftViolation {
 export interface DramaturgCanonCheckOutput {
   readonly canonicalBoardDigest: string;
   readonly canonId: string;
-  readonly engineBackend: 'taste-engine-native' | 'dramaturg-rubric-fallback';
+  readonly engineBackend:
+    | 'taste-engine-native'
+    | 'gemini-decisions-4d'
+    | 'dramaturg-rubric-fallback';
   readonly scores: TasteScores4D;
   readonly violations: readonly CanonDriftViolation[];
 }
@@ -106,6 +124,166 @@ export function buildDefaultCanonBundle(domainId: DramaturgDomain): TasteCanonBu
   };
 }
 
+/** Extract lowercased quoted taboo phrases from `must_not` rules in linear time. */
+export function extractMustNotTaboos(bundle: TasteCanonBundle | null | undefined): string[] {
+  if (!bundle) return [];
+  const taboos: string[] = [];
+  for (const rule of bundle.rules) {
+    if (rule.polarity !== 'must_not') continue;
+    const stmt = rule.statement;
+    const firstQuote = stmt.indexOf('"');
+    if (firstQuote !== -1) {
+      const secondQuote = stmt.indexOf('"', firstQuote + 1);
+      if (secondQuote > firstQuote + 2 && secondQuote - firstQuote <= 42) {
+        const phrase = stmt.slice(firstQuote + 1, secondQuote).trim().toLowerCase();
+        if (phrase.length >= 3 && !taboos.includes(phrase)) {
+          taboos.push(phrase);
+        }
+      }
+    }
+  }
+  return taboos;
+}
+
+/** Simulate a variant's operations on an isolated shadow copy of `InspectedSubgraphInput` (never mutates caller state). */
+export function applyPatchOperationsToShadowSubgraph(
+  subgraph: InspectedSubgraphInput,
+  operations: readonly DramaturgPatchOperation[],
+): InspectedSubgraphInput {
+  const frames: AnnotatedSubgraphFrameInput[] = subgraph.frames.map(f => ({
+    ...f,
+    frame: {
+      ...f.frame,
+      content: f.frame.content ? { ...f.frame.content } : undefined,
+    },
+  }));
+  const connections: MinimalSubgraphConnection[] = subgraph.connections.map(c => ({ ...c }));
+
+  for (const op of operations) {
+    switch (op.op) {
+      case 'add_frame':
+        if (!frames.some(f => f.frame.id === op.frame.id)) {
+          frames.push({
+            role: 'downstream',
+            frame: {
+              id: op.frame.id,
+              type: op.frame.type,
+              title: op.frame.title,
+              summary: op.frame.summary,
+              parentFrameId: op.frame.parentFrameId ?? null,
+              content: op.frame.content ? { ...op.frame.content } : {},
+            },
+          });
+        }
+        break;
+      case 'remove_frame': {
+        const idx = frames.findIndex(f => f.frame.id === op.frameId);
+        if (idx !== -1) frames.splice(idx, 1);
+        for (let i = connections.length - 1; i >= 0; i--) {
+          if (
+            connections[i].fromFrameId === op.frameId ||
+            connections[i].toFrameId === op.frameId
+          ) {
+            connections.splice(i, 1);
+          }
+        }
+        break;
+      }
+      case 'duplicate_frame': {
+        const src = frames.find(f => f.frame.id === op.sourceId);
+        if (src && !frames.some(f => f.frame.id === op.newId)) {
+          frames.push({
+            role: 'branch_sibling',
+            frame: {
+              ...src.frame,
+              id: op.newId,
+              title: `${src.frame.title}${op.titleSuffix ?? ' (Copy)'}`,
+              content: src.frame.content ? { ...src.frame.content } : {},
+            },
+          });
+        }
+        break;
+      }
+      case 'update_frame_meta': {
+        const idx = frames.findIndex(f => f.frame.id === op.frameId);
+        if (idx !== -1) {
+          const target = frames[idx];
+          frames[idx] = {
+            ...target,
+            frame: {
+              ...target.frame,
+              ...(op.title !== undefined ? { title: op.title } : {}),
+              ...(op.summary !== undefined ? { summary: op.summary } : {}),
+            },
+          };
+        }
+        break;
+      }
+      case 'update_frame_content': {
+        const idx = frames.findIndex(f => f.frame.id === op.frameId);
+        if (idx !== -1) {
+          const target = frames[idx];
+          frames[idx] = {
+            ...target,
+            frame: {
+              ...target.frame,
+              content: {
+                ...(target.frame.content ?? {}),
+                ...op.patch,
+              },
+            },
+          };
+        }
+        break;
+      }
+      case 'add_connection':
+        if (!connections.some(c => c.id === op.connection.id)) {
+          connections.push({ ...op.connection });
+        }
+        break;
+      case 'update_connection': {
+        const connIdx = connections.findIndex(c => c.id === op.connectionId);
+        if (connIdx !== -1) {
+          const prev = connections[connIdx];
+          connections[connIdx] = {
+            ...prev,
+            ...(op.fromFrameId ? { fromFrameId: op.fromFrameId } : {}),
+            ...(op.toFrameId ? { toFrameId: op.toFrameId } : {}),
+            ...(op.type ? { type: op.type } : {}),
+            ...(op.label !== undefined ? { label: op.label ?? undefined } : {}),
+          };
+        }
+        break;
+      }
+      case 'remove_connection': {
+        const connIdx = connections.findIndex(c => c.id === op.connectionId);
+        if (connIdx !== -1) connections.splice(connIdx, 1);
+        break;
+      }
+      case 'set_frame_parent': {
+        const idx = frames.findIndex(f => f.frame.id === op.childId);
+        if (idx !== -1) {
+          const child = frames[idx];
+          frames[idx] = {
+            ...child,
+            frame: {
+              ...child.frame,
+              parentFrameId: op.parentId ?? null,
+            },
+          };
+        }
+        break;
+      }
+    }
+  }
+
+  return {
+    ...subgraph,
+    frames,
+    connections,
+  };
+}
+
 function clampScore(n: number): number {
   return Math.max(0, Math.min(100, Math.round(n)));
 }
@@ -119,15 +297,24 @@ function harmonicPenalizedComposite(
   const vals = [d1, d2, d3, d4].map(v => Math.max(1, v));
   const arith = (d1 + d2 + d3 + d4) / 4;
   const harm = 4 / vals.reduce((acc, v) => acc + 1 / v, 0);
-  // 65% arithmetic + 35% harmonic penalizes single-dimension collapse cleanly
   return clampScore(0.65 * arith + 0.35 * harm);
 }
+
+const RUBRIC_LEVELS_5 = [
+  'Severely broken or missing required narrative specification.',
+  'Thin or partially disconnected beat structure with notable gaps.',
+  'Acceptable structural baseline with minor polish opportunities.',
+  'Strong, coherent specification and distinct dramatic turn.',
+  'Exemplary studio-grade execution satisfying every canon rule.',
+] as const;
 
 export async function evaluateCanonCheck4D(
   subgraph: InspectedSubgraphInput,
   options?: {
     readonly canonBundle?: TasteCanonBundle | null;
     readonly passThreshold?: number;
+    readonly forceLocalOnly?: boolean;
+    readonly skipCloudDecisions?: boolean;
   },
 ): Promise<DramaturgCanonCheckOutput> {
   const bundle = options?.canonBundle ?? buildDefaultCanonBundle(subgraph.domainId);
@@ -179,8 +366,12 @@ export async function evaluateCanonCheck4D(
 
   for (const rule of bundle.rules) {
     if (rule.polarity === 'must_not') {
-      const quoted = /"([^"]{3,40})"/.exec(rule.statement);
-      const taboo = quoted ? quoted[1].toLowerCase() : null;
+      const firstQ = rule.statement.indexOf('"');
+      const secondQ = firstQ !== -1 ? rule.statement.indexOf('"', firstQ + 1) : -1;
+      const taboo =
+        firstQ !== -1 && secondQ > firstQ + 2 && secondQ - firstQ <= 42
+          ? rule.statement.slice(firstQ + 1, secondQ).toLowerCase()
+          : null;
       if (taboo) {
         for (const frame of frames) {
           const blob = `${frame.title} ${frame.summary} ${JSON.stringify(frame.content ?? {})}`.toLowerCase();
@@ -206,7 +397,7 @@ export async function evaluateCanonCheck4D(
     }
   }
 
-  // 2. Continuity coherence (orphan frames in multi-node subgraphs)
+  // 2. Continuity coherence
   let continuityPenalty = 0;
   if (frames.length > 1) {
     const connectedIds = new Set<string>();
@@ -237,7 +428,7 @@ export async function evaluateCanonCheck4D(
     }
   }
 
-  // 3. Voice distinctiveness (duplicate / near-identical titles or summaries)
+  // 3. Voice distinctiveness
   let voicePenalty = 0;
   const seenTitles = new Map<string, string>();
   for (const f of frames) {
@@ -264,7 +455,7 @@ export async function evaluateCanonCheck4D(
     }
   }
 
-  // 4. Thematic payoff (branch/choice/setup beats with zero outgoing payoff edges & zero downstream consumers)
+  // 4. Thematic payoff
   let payoffPenalty = 0;
   const outDeg = new Map<string, number>();
   for (const c of conns) {
@@ -297,7 +488,6 @@ export async function evaluateCanonCheck4D(
     }
   }
 
-  // Server-side evidence & ruleId sanitization
   const violations = rawViolations
     .map(v => ({
       ...v,
@@ -307,10 +497,71 @@ export async function evaluateCanonCheck4D(
     }))
     .filter(v => v.frameIds.length >= 1);
 
-  const doctrineAlignment = clampScore(96 - doctrinePenalty);
-  const continuityCoherence = clampScore(96 - continuityPenalty);
-  const voiceDistinctiveness = clampScore(95 - voicePenalty);
-  const thematicPayoff = clampScore(95 - payoffPenalty);
+  let doctrineAlignment = clampScore(96 - doctrinePenalty);
+  let continuityCoherence = clampScore(96 - continuityPenalty);
+  let voiceDistinctiveness = clampScore(95 - voicePenalty);
+  let thematicPayoff = clampScore(95 - payoffPenalty);
+
+  // Optional 0-output-token calibrated 4D rubric blending via Gemini Decisions API (`neon`)
+  if (
+    !options?.skipCloudDecisions &&
+    getProvider(Boolean(options?.forceLocalOnly)) === 'neon' &&
+    isDecisionsApiEnabled() &&
+    hasGeminiApiKey() &&
+    frames.length > 0
+  ) {
+    const decisionPayload = JSON.stringify({
+      domain: subgraph.domainId,
+      canonRules: bundle.rules,
+      frames: frames.map(f => ({ id: f.id, type: f.type, title: f.title, summary: f.summary })),
+      connections: conns,
+    });
+    if (checkOutboundConfidentiality(decisionPayload).allowed) {
+      try {
+        const res = await evaluateDecisionsNeon({
+          input: decisionPayload,
+          questions: {
+            doctrineAlignment: {
+              type: 'score',
+              instructions: 'Rate doctrineAlignment against the provided canon rules.',
+              criteria: RUBRIC_LEVELS_5,
+            },
+            continuityCoherence: {
+              type: 'score',
+              instructions: 'Rate continuityCoherence across beats and causal connections.',
+              criteria: RUBRIC_LEVELS_5,
+            },
+            voiceDistinctiveness: {
+              type: 'score',
+              instructions: 'Rate voiceDistinctiveness and card specificity across beats.',
+              criteria: RUBRIC_LEVELS_5,
+            },
+            thematicPayoff: {
+              type: 'score',
+              instructions: 'Rate thematicPayoff and branch resolution across the subgraph.',
+              criteria: RUBRIC_LEVELS_5,
+            },
+          },
+        });
+        const blend = (det: number, key: CanonDimension4D): number => {
+          const ans = res.answers[key];
+          if (ans?.type === 'score' && Number.isFinite(ans.score)) {
+            const calibrated = clampScore((ans.score / 4) * 100);
+            return clampScore(0.55 * det + 0.45 * calibrated);
+          }
+          return det;
+        };
+        doctrineAlignment = blend(doctrineAlignment, 'doctrineAlignment');
+        continuityCoherence = blend(continuityCoherence, 'continuityCoherence');
+        voiceDistinctiveness = blend(voiceDistinctiveness, 'voiceDistinctiveness');
+        thematicPayoff = blend(thematicPayoff, 'thematicPayoff');
+        engineBackend = 'gemini-decisions-4d';
+      } catch {
+        // Degrade silently to deterministic scores
+      }
+    }
+  }
+
   const compositeScore = harmonicPenalizedComposite(
     doctrineAlignment,
     continuityCoherence,
