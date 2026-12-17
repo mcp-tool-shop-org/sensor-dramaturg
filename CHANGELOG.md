@@ -1,5 +1,18 @@
 # Changelog
 
+All notable changes to `@mcptoolshop/sensor-dramaturg` are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.1] - 2026-12-17
+
+### Full Treatment — Brand Identity, 8-Language READMEs, Landing Page & 7-Page Starlight Handbook
+
+- **Brand Identity (`mcp-tool-shop-org/brand#144`):** Added official `SENSOR — DRAMATURG —` brand mark (`logos/sensor-dramaturg/readme.png`) and transparent Starlight navbar emblem.
+- **Landing Page & 7-Page Starlight Handbook (`@mcptoolshop/site-theme@2.3.0`):** Added Astro 7 landing page, 7-page searchable Starlight Handbook (`Welcome`, `Getting Started`, `Vertical Personas`, `Workflows & Usage`, `Configuration & Local Inference`, `MCP Tool Reference`, `Architecture & Security`) with Pagefind search index, and SHA-pinned GitHub Pages workflow with `pa11y@9.1.1 --standard WCAG2AA` accessibility verification.
+- **8-Language Documentation (`polyglot-mcp`):** Added localized `README.{ja,zh,es,fr,hi,it,pt-BR}.md` alongside finalized English `README.md`.
+- **Governance, Coverage & Catalog:** Expanded `SHIP_GATE.md` (`30/30` `shipcheck@1.0.10` `100%`) and `SCORECARD.md` (`50/50`), wired Codecov OIDC coverage uploads + `codecov.yml` and PR `site/` build verification in `ci.yml`, set GitHub repository metadata/topics, and registered `mcp-tool-shop-org/sensor-dramaturg` in `repo-knowledge`.
+
 ## [0.1.0] - 2026-12-17
 
 ### Initial Release — Evidence-Grounded Creative Dramaturg MCP Sidekick for Storyboard OS

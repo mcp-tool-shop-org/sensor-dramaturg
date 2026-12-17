@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 mcp-tool-shop
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -104,13 +105,16 @@ function makeSampleSubgraph(domainId: InspectedSubgraphInput['domainId'] = 'scre
   };
 }
 
-describe('@mcptoolshop/sensor-dramaturg v0.1.0 core & MCP suite', () => {
+describe('@mcptoolshop/sensor-dramaturg core & MCP suite', () => {
   beforeEach(() => {
     resetDramaturgSession();
   });
 
   it('validates all 12 five-layer vertical personas (3 per Storyboard OS vertical) and enforces zero-cloud Ollama policy', () => {
-    expect(VERSION).toBe('0.1.0');
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+      version: string;
+    };
+    expect(VERSION).toBe(pkg.version);
     expect(DRAMATURG_PERSONA_IDS).toHaveLength(12);
     for (const domain of ['rpg', 'marketing', 'cinematic', 'screenplay'] as const) {
       const list = listPersonasForDomain(domain);
