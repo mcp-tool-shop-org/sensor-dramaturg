@@ -1,0 +1,80 @@
+{
+  "name": "@mcptoolshop/sensor-dramaturg",
+  "version": "0.1.0",
+  "mcpName": "io.github.mcp-tool-shop-org/sensor-dramaturg",
+  "description": "Evidence-grounded creative dramaturg MCP sidekick for Storyboard OS across RPG, Marketing, Cinematic, and Screenplay verticals.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "bin": {
+    "sensor-dramaturg": "dist/cli.js"
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "server.json",
+    "README.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "start": "node dist/cli.js",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "check:version-sync": "node scripts/check-version-sync.mjs",
+    "verify": "npm run typecheck && npm run build && npm run check:version-sync && npm run test:coverage",
+    "prepublishOnly": "npm run build && npm run check:version-sync"
+  },
+  "keywords": [
+    "mcp",
+    "storyboard-os",
+    "dramaturg",
+    "narrative",
+    "rpg",
+    "marketing",
+    "cinematic",
+    "screenplay",
+    "ollama",
+    "voice-soundboard",
+    "taste-engine"
+  ],
+  "author": "mcp-tool-shop",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mcp-tool-shop-org/sensor-dramaturg.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mcp-tool-shop-org/sensor-dramaturg/issues"
+  },
+  "homepage": "https://github.com/mcp-tool-shop-org/sensor-dramaturg#readme",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "@storyboard-os/cinematic-domain": "^1.7.0",
+    "@storyboard-os/core": "^1.7.0",
+    "@storyboard-os/marketing-domain": "^1.7.0",
+    "@storyboard-os/rpg-domain": "^1.7.0",
+    "@storyboard-os/screenplay-domain": "^1.7.0",
+    "ollama": "^0.5.18",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@vitest/coverage-v8": "^4.1.12",
+    "fast-check": "^4.11.0",
+    "typescript": "^5.8.2",
+    "vitest": "^4.1.12"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

@@ -1,0 +1,802 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 mcp-tool-shop
+
+// ─── @mcptoolshop/sensor-dramaturg — src/engine.ts ───────────────────────────
+//
+// Core dramaturgical intelligence engine backing:
+//   - `dramaturg_critique_subgraph`
+//   - `dramaturg_pitch_variants`
+//   - `dramaturg_punch_up_inspector`
+//   - `dramaturg_motif_track`
+//
+// Enforces server-side sequential `sanitizeVariantOperationsAndCitations`,
+// Best-Worst Scaling (BWS) contrastive diversity ranking, 6-stage safety floor,
+// and Feature Pass C2/C3 invariants across all 4 Storyboard OS verticals.
+//
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { createHash } from 'node:crypto';
+import { rankVariantsWithBws } from './bws.js';
+import type {
+  DramaturgCritiqueOutput,
+  DramaturgDomain,
+  DramaturgFinding,
+  DramaturgMotifTrackOutput,
+  DramaturgPatchOperation,
+  DramaturgPatchVariant,
+  DramaturgPitchVariantsOutput,
+  DramaturgPunchUpOutput,
+  EvidenceCitation,
+  InspectedSubgraphInput,
+  MinimalSubgraphFrame,
+  MotifOccurrence,
+} from './contracts/boundary.js';
+import {
+  buildExistingEvidenceSet,
+  sanitizeExistingCitations,
+  sanitizeVariantOperationsAndCitations,
+} from './evidence/sanitizePitch.js';
+import { tryLocalOllamaJson } from './ollama.js';
+import type { DramaturgPersonaProfile } from './personas/schema.js';
+import { clampSingleLineC2, runSixStageSafetyGate, sanitizeForPromptInput } from './safety.js';
+import { getDramaturgSession, resolveActivePersonas } from './session.js';
+
+function computeSubgraphDigest(subgraph: InspectedSubgraphInput): string {
+  if (subgraph.subgraphDigest && subgraph.subgraphDigest.trim().length > 0) {
+    return subgraph.subgraphDigest;
+  }
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        projectId: subgraph.projectId,
+        domainId: subgraph.domainId,
+        frames: subgraph.frames.map(f => f.frame.id),
+        connections: subgraph.connections.map(c => c.id),
+      }),
+    )
+    .digest('hex')
+    .slice(0, 16);
+}
+
+function defaultFrameTypeForDomain(domain: DramaturgDomain): string {
+  switch (domain) {
+    case 'rpg':
+      return 'consequence';
+    case 'marketing':
+      return 'channel';
+    case 'cinematic':
+      return 'shot';
+    case 'screenplay':
+      return 'scene';
+  }
+}
+
+function defaultConnectionTypeForDomain(domain: DramaturgDomain): string {
+  switch (domain) {
+    case 'rpg':
+      return 'consequence';
+    case 'marketing':
+      return 'handoff';
+    case 'cinematic':
+      return 'cut';
+    case 'screenplay':
+      return 'sequence';
+  }
+}
+
+// ─── 1. Subgraph Critique ─────────────────────────────────────────────────────
+
+export async function critiqueSubgraph(
+  subgraph: InspectedSubgraphInput,
+  options?: {
+    readonly personaIds?: readonly string[];
+    readonly focusQuestion?: string;
+  },
+): Promise<DramaturgCritiqueOutput> {
+  const personas = resolveActivePersonas(subgraph.domainId, options?.personaIds);
+  const existing = buildExistingEvidenceSet(subgraph);
+  const subgraphDigest = computeSubgraphDigest(subgraph);
+  const strippedAll: string[] = [];
+
+  const frames = subgraph.frames.map(f => f.frame);
+  const conns = subgraph.connections;
+
+  const llmAttempt = await tryLocalOllamaJson<{
+    findings: Array<{
+      personaId: string;
+      severity: DramaturgFinding['severity'];
+      headline: string;
+      critique: string;
+      frameIds: string[];
+      connectionIds?: string[];
+    }>;
+  }>({
+    system: `You are an ensemble of Storyboard OS dramaturgs (${personas.map(p => `${p.id}: ${p.coreAttitude}`).join(' | ')}). Respond strictly in JSON {"findings":[...]} citing ONLY real frameIds/connectionIds from the input.`,
+    prompt: JSON.stringify({
+      domain: subgraph.domainId,
+      question: sanitizeForPromptInput(options?.focusQuestion ?? 'Audit structural tension and gate readiness.'),
+      frames: frames.map(f => ({ id: f.id, type: f.type, title: f.title, summary: f.summary })),
+      connections: conns,
+    }),
+    parse: raw => {
+      if (!raw || typeof raw !== 'object' || !Array.isArray((raw as { findings?: unknown }).findings)) {
+        return null;
+      }
+      return raw as {
+        findings: Array<{
+          personaId: string;
+          severity: DramaturgFinding['severity'];
+          headline: string;
+          critique: string;
+          frameIds: string[];
+          connectionIds?: string[];
+        }>;
+      };
+    },
+  });
+
+  const findings: DramaturgFinding[] = [];
+
+  if (llmAttempt.ok) {
+    llmAttempt.value.findings.forEach((rawF, idx) => {
+      const sanitized = sanitizeExistingCitations(
+        Array.isArray(rawF.frameIds) ? rawF.frameIds : [],
+        Array.isArray(rawF.connectionIds) ? rawF.connectionIds : [],
+        existing,
+      );
+      strippedAll.push(...sanitized.strippedIds);
+      if (sanitized.citations.length === 0) return;
+
+      const safeHeadline = clampSingleLineC2(rawF.headline ?? '', 80, 'Structural Craft Note');
+      const safeCritiqueVerdict = runSixStageSafetyGate(rawF.critique ?? '', 280);
+      if (!safeCritiqueVerdict.safe) return;
+
+      const matchedPersona =
+        personas.find(p => p.id === rawF.personaId)?.id ?? personas[idx % personas.length].id;
+      const sev: DramaturgFinding['severity'] =
+        rawF.severity === 'structural_risk' ||
+        rawF.severity === 'pacing_drag' ||
+        rawF.severity === 'gate_deadlock' ||
+        rawF.severity === 'craft_note'
+          ? rawF.severity
+          : 'craft_note';
+
+      findings.push({
+        findingId: `find-${idx + 1}`,
+        personaId: matchedPersona,
+        severity: sev,
+        headline: safeHeadline,
+        critique: safeCritiqueVerdict.cleaned,
+        citations: sanitized.citations,
+      });
+    });
+  }
+
+  // Deterministic grounded structural analyzer (always supplements or backs up when offline)
+  if (findings.length === 0 && frames.length > 0) {
+    const outMap = new Map<string, number>();
+    const inMap = new Map<string, number>();
+    for (const c of conns) {
+      outMap.set(c.fromFrameId, (outMap.get(c.fromFrameId) ?? 0) + 1);
+      inMap.set(c.toFrameId, (inMap.get(c.toFrameId) ?? 0) + 1);
+    }
+
+    const focusPrimary =
+      frames.find(f => subgraph.focusFrameIds.includes(f.id)) ?? frames[0];
+
+    personas.forEach((persona, idx) => {
+      const targetFrame = frames[idx % frames.length] ?? focusPrimary;
+      const outDeg = outMap.get(targetFrame.id) ?? 0;
+      const inDeg = inMap.get(targetFrame.id) ?? 0;
+      const contentKeys = Object.keys(targetFrame.content ?? {});
+
+      let severity: DramaturgFinding['severity'] = 'craft_note';
+      let headline: string;
+      let critique: string;
+
+      if (targetFrame.type === 'choice' && outDeg < 2) {
+        severity = 'structural_risk';
+        headline = clampSingleLineC2(
+          `${persona.label}: Single-path choice on "${targetFrame.title}"`,
+          80,
+          'Single-path choice risk',
+        );
+        critique = `Choice node "${targetFrame.id}" currently exposes ${outDeg} outgoing branch(es) inside this cone. Add at least two contrastive consequence paths with distinct state mutations.`;
+      } else if (contentKeys.length === 0) {
+        severity = 'gate_deadlock';
+        headline = clampSingleLineC2(
+          `${persona.label}: Empty inspector spec on "${targetFrame.title}"`,
+          80,
+          'Missing inspector spec',
+        );
+        critique = `Beat "${targetFrame.id}" carries card text without populated domain inspector fields (${persona.defaultStanceLabel}), risking downstream C4 readiness blocks.`;
+      } else if (frames.length >= 3 && outDeg === 0 && inDeg === 0) {
+        severity = 'pacing_drag';
+        headline = clampSingleLineC2(
+          `${persona.label}: Unwired island beat "${targetFrame.title}"`,
+          80,
+          'Unwired island beat',
+        );
+        critique = `Frame "${targetFrame.id}" sits detached from the active ${conns.length}-edge causal flow; wire an explicit entry or payoff transition.`;
+      } else {
+        severity = 'craft_note';
+        headline = clampSingleLineC2(
+          `${persona.label}: Sharpen ${persona.defaultStanceLabel.toLowerCase()}`,
+          80,
+          'Sharpen dramatic turn',
+        );
+        critique = `On "${targetFrame.id}" (${targetFrame.type}), escalate ${persona.layers.theme.targets[0]} by contrasting its outcome against upstream context (${subgraph.upstreamEntryConditions?.length ?? 0} horizon guard(s)).`;
+      }
+
+      const relConn = conns.find(
+        c => c.fromFrameId === targetFrame.id || c.toFrameId === targetFrame.id,
+      );
+      const citations: EvidenceCitation[] = [
+        { kind: 'frame', id: targetFrame.id, origin: 'existing_board' },
+        ...(relConn
+          ? [{ kind: 'connection' as const, id: relConn.id, origin: 'existing_board' as const }]
+          : []),
+      ];
+
+      findings.push({
+        findingId: `find-${persona.id}-${idx + 1}`,
+        personaId: persona.id,
+        severity,
+        headline,
+        critique: clampSingleLineC2(critique, 280, critique.slice(0, 275)),
+        citations,
+      });
+    });
+  }
+
+  return {
+    projectId: subgraph.projectId,
+    domainId: subgraph.domainId,
+    canonicalBoardDigest: subgraph.canonicalBoardDigest,
+    subgraphDigest,
+    activePersonaIds: personas.map(p => p.id),
+    inferenceBackend: llmAttempt.ok && findings.length > 0 ? 'ollama-local' : 'deterministic-fallback',
+    findings,
+    strippedHallucinatedIds: [...new Set(strippedAll)],
+  };
+}
+
+// ─── 2. Contrastive Variant Pitching (C3-Compliant, Auto-Layout Ready) ────────
+
+function buildDeterministicPersonaVariant(
+  subgraph: InspectedSubgraphInput,
+  persona: DramaturgPersonaProfile,
+  variantIndex: number,
+  goal: string,
+  autonomy: number,
+): {
+  variant: DramaturgPatchVariant;
+  rawFrameCitations: string[];
+  rawConnCitations: string[];
+} {
+  const frames = subgraph.frames.map(f => f.frame);
+  const anchor =
+    frames.find(f => subgraph.focusFrameIds.includes(f.id)) ??
+    frames[variantIndex % Math.max(1, frames.length)];
+
+  const cleanGoal = clampSingleLineC2(goal, 48, persona.defaultStanceLabel);
+  const shortDigest = subgraph.canonicalBoardDigest.slice(0, 6) || 'board0';
+  const variantId = `var-${persona.id}-${variantIndex + 1}`;
+
+  if (!anchor) {
+    const bootstrapId = `beat-${persona.id}-${shortDigest}`;
+    return {
+      variant: {
+        variantId,
+        label: clampSingleLineC2(`${persona.label}: Seed ${cleanGoal}`, 80, 'Seed Opening Beat'),
+        rationale: `${persona.coreAttitude} Establishes initial ${subgraph.domainId} anchor beat.`,
+        tradeOffs: 'Adds 1 opening beat requiring downstream wiring.',
+        personaId: persona.id,
+        stanceLabel: persona.defaultStanceLabel,
+        operations: [
+          {
+            op: 'add_frame',
+            frame: {
+              id: bootstrapId,
+              type: defaultFrameTypeForDomain(subgraph.domainId),
+              title: clampSingleLineC2(`${persona.defaultStanceLabel} Anchor`, 80, 'Opening Anchor'),
+              summary: clampSingleLineC2(`Addresses goal: ${cleanGoal}.`, 140, 'Opening structural beat.'),
+            },
+          },
+        ],
+      },
+      rawFrameCitations: [bootstrapId],
+      rawConnCitations: [],
+    };
+  }
+
+  // Distinct structural archetypes per variant index so BWS & C3 digest outcomes never collide:
+  //   Index 0: Add new unpositioned downstream beat + causal connection (auto-layout ready!)
+  //   Index 1: Enrich existing anchor inspector content + sharpen C2 card title/summary
+  //   Index 2: Add contrastive branch / parallel beat + choice/callback connection
+  //   Index 3: Duplicate anchor into alternative escalation beat + wire consequence edge
+  const newFrameId = `${anchor.id}-${persona.id}-${variantIndex + 1}-${shortDigest}`;
+  const newConnId = `conn-${anchor.id}-to-${persona.id}-${variantIndex + 1}-${shortDigest}`;
+  const frameType = defaultFrameTypeForDomain(subgraph.domainId);
+  const connType = defaultConnectionTypeForDomain(subgraph.domainId);
+
+  let operations: DramaturgPatchOperation[];
+  let tradeOffs: string;
+
+  if (variantIndex % 4 === 0 || autonomy >= 2 && variantIndex === 2) {
+    const isBranch = variantIndex === 2;
+    operations = [
+      {
+        op: 'add_frame',
+        // Notice: position & size omitted intentionally — @storyboard-os/core v1.8.0 auto-lays out cleanly!
+        frame: {
+          id: newFrameId,
+          type: frameType,
+          title: clampSingleLineC2(
+            `${persona.defaultStanceLabel}: ${anchor.title}`,
+            80,
+            `${persona.label} Beat`,
+          ),
+          summary: clampSingleLineC2(
+            `${isBranch ? 'Contrastive branch' : 'Escalation beat'} for "${cleanGoal}" anchored to ${anchor.id}.`,
+            140,
+            'Contrastive escalation beat.',
+          ),
+          content: buildDomainStarterContent(subgraph.domainId, persona, cleanGoal),
+        },
+      },
+      {
+        op: 'add_connection',
+        connection: {
+          id: newConnId,
+          fromFrameId: anchor.id,
+          toFrameId: newFrameId,
+          type: connType,
+          label: clampSingleLineC2(persona.defaultStanceLabel, 40, 'escalates'),
+        },
+      },
+    ];
+    tradeOffs = isBranch
+      ? 'Increases branching width (+1 frame, +1 edge) in exchange for higher player/audience agency.'
+      : 'Adds 1 downstream beat (+1 frame, +1 edge) to pay off tension explicitly.';
+  } else if (variantIndex % 4 === 1) {
+    operations = [
+      {
+        op: 'update_frame_meta',
+        frameId: anchor.id,
+        title: clampSingleLineC2(`${anchor.title} — ${persona.defaultStanceLabel}`, 80, anchor.title),
+        summary: clampSingleLineC2(
+          `${anchor.summary} (${persona.label}: ${cleanGoal})`,
+          140,
+          anchor.summary || 'Tightened beat summary.',
+        ),
+      },
+      {
+        op: 'update_frame_content',
+        frameId: anchor.id,
+        patch: buildDomainStarterContent(subgraph.domainId, persona, cleanGoal),
+      },
+    ];
+    tradeOffs = 'Zero net frame-count increase (+0 frames); concentrates dramatic weight inside existing beat.';
+  } else {
+    operations = [
+      {
+        op: 'duplicate_frame',
+        sourceId: anchor.id,
+        newId: newFrameId,
+        titleSuffix: ` (${persona.defaultStanceLabel})`,
+      },
+      {
+        op: 'add_connection',
+        connection: {
+          id: newConnId,
+          fromFrameId: anchor.id,
+          toFrameId: newFrameId,
+          type: connType,
+          label: 'foil mirror',
+        },
+      },
+    ];
+    tradeOffs = 'Clones existing beat spec into a foil mirror (+1 frame, +1 edge); requires pruning redundant checklist items.';
+  }
+
+  return {
+    variant: {
+      variantId,
+      label: clampSingleLineC2(`${persona.label}: ${persona.defaultStanceLabel}`, 80, persona.label),
+      rationale: clampSingleLineC2(
+        `${persona.coreAttitude} Targets "${cleanGoal}" on ${anchor.id}.`,
+        240,
+        persona.coreAttitude,
+      ),
+      tradeOffs,
+      personaId: persona.id,
+      stanceLabel: persona.defaultStanceLabel,
+      operations,
+    },
+    rawFrameCitations: [anchor.id, ...(operations[0].op === 'add_frame' || operations[0].op === 'duplicate_frame' ? [newFrameId] : [])],
+    rawConnCitations: operations.length > 1 && operations[1].op === 'add_connection' ? [newConnId] : [],
+  };
+}
+
+function buildDomainStarterContent(
+  domain: DramaturgDomain,
+  persona: DramaturgPersonaProfile,
+  goal: string,
+): Record<string, unknown> {
+  switch (domain) {
+    case 'rpg':
+      return {
+        stakes: `${persona.defaultStanceLabel}: ${goal}`,
+        stateChanges: [`${persona.id.replace(/-/g, '_')}_triggered = true`],
+        designerNotes: `Pitched by ${persona.label}: ${persona.coreAttitude}`,
+      };
+    case 'marketing':
+      return {
+        coreMessage: `${persona.defaultStanceLabel} — ${goal}`,
+        successMetric: 'cohort_conversion_lift >= 15%',
+        notes: `Pitched by ${persona.label}: ${persona.coreAttitude}`,
+      };
+    case 'cinematic':
+      return {
+        visualDescription: `${persona.defaultStanceLabel}: visual turn addressing ${goal}.`,
+        cameraNotes: 'Motivated push-in locking eyeline continuity.',
+        audioNotes: 'Pre-turn transient silence drop.',
+      };
+    case 'screenplay':
+      return {
+        slugline: 'INT. THRESHOLD CHAMBER - NIGHT',
+        action: `${persona.label} turn (${goal}): enter late on active conflict.`,
+        dramaticTurn: `${persona.defaultStanceLabel}`,
+      };
+  }
+}
+
+export async function pitchContrastiveVariants(
+  subgraph: InspectedSubgraphInput,
+  options: {
+    readonly goal: string;
+    readonly variantCount?: number;
+    readonly personaIds?: readonly string[];
+    readonly extraCandidateVariants?: ReadonlyArray<{
+      readonly variantId: string;
+      readonly label: string;
+      readonly rationale: string;
+      readonly tradeOffs: string;
+      readonly personaId: string;
+      readonly stanceLabel: string;
+      readonly operations: readonly DramaturgPatchOperation[];
+      readonly frameCitations?: readonly string[];
+      readonly connectionCitations?: readonly string[];
+    }>;
+  },
+): Promise<DramaturgPitchVariantsOutput> {
+  const session = getDramaturgSession();
+  const desiredCount = Math.max(2, Math.min(4, options.variantCount ?? 3));
+  const basePersonas = resolveActivePersonas(subgraph.domainId, options.personaIds);
+  const existing = buildExistingEvidenceSet(subgraph);
+
+  // Pad personas up to desiredCount by cycling vertical personas cleanly
+  const selectedPersonas: DramaturgPersonaProfile[] = [];
+  for (let i = 0; i < desiredCount; i++) {
+    selectedPersonas.push(basePersonas[i % basePersonas.length]);
+  }
+
+  const strippedAll: string[] = [];
+  const variantEvidence: Record<string, readonly EvidenceCitation[]> = {};
+  const survivingVariants: DramaturgPatchVariant[] = [];
+  let usedOllama = false;
+
+  const candidateInputs = options.extraCandidateVariants
+    ? [...options.extraCandidateVariants]
+    : null;
+
+  if (!candidateInputs) {
+    const llmAttempt = await tryLocalOllamaJson<{
+      variants: Array<{
+        variantId: string;
+        label: string;
+        rationale: string;
+        tradeOffs: string;
+        personaId: string;
+        stanceLabel: string;
+        operations: DramaturgPatchOperation[];
+        frameCitations?: string[];
+        connectionCitations?: string[];
+      }>;
+    }>({
+      system:
+        'You pitch 2..4 contrastive Storyboard OS C3 PatchVariants in JSON {"variants":[...]}. Omit position and size on add_frame. Keep titles <=80 chars and summaries <=140 chars single-line.',
+      prompt: JSON.stringify({
+        goal: sanitizeForPromptInput(options.goal),
+        domain: subgraph.domainId,
+        personas: selectedPersonas.map(p => ({ id: p.id, stance: p.defaultStanceLabel })),
+        frames: subgraph.frames.map(f => ({ id: f.frame.id, type: f.frame.type, title: f.frame.title })),
+        connections: subgraph.connections,
+      }),
+      parse: raw => {
+        if (!raw || typeof raw !== 'object' || !Array.isArray((raw as { variants?: unknown }).variants)) {
+          return null;
+        }
+        return raw as {
+          variants: Array<{
+            variantId: string;
+            label: string;
+            rationale: string;
+            tradeOffs: string;
+            personaId: string;
+            stanceLabel: string;
+            operations: DramaturgPatchOperation[];
+            frameCitations?: string[];
+            connectionCitations?: string[];
+          }>;
+        };
+      },
+    });
+
+    if (llmAttempt.ok) {
+      usedOllama = true;
+      for (const rawVar of llmAttempt.value.variants.slice(0, 4)) {
+        const san = sanitizeVariantOperationsAndCitations(
+          Array.isArray(rawVar.operations) ? rawVar.operations : [],
+          Array.isArray(rawVar.frameCitations) ? rawVar.frameCitations : [],
+          Array.isArray(rawVar.connectionCitations) ? rawVar.connectionCitations : [],
+          existing,
+        );
+        strippedAll.push(...san.strippedIds);
+        if (san.operations.length === 0) continue;
+        if (existing.subgraphFrameIds.size > 0 && !san.citations.some(c => c.origin === 'existing_board')) {
+          continue;
+        }
+        const matchedPersona =
+          selectedPersonas.find(p => p.id === rawVar.personaId) ?? selectedPersonas[survivingVariants.length % selectedPersonas.length];
+        const vid = clampSingleLineC2(rawVar.variantId || `var-${survivingVariants.length + 1}`, 48, `var-${survivingVariants.length + 1}`);
+        survivingVariants.push({
+          variantId: vid,
+          label: clampSingleLineC2(rawVar.label, 80, matchedPersona.label),
+          rationale: clampSingleLineC2(rawVar.rationale, 240, matchedPersona.coreAttitude),
+          tradeOffs: clampSingleLineC2(rawVar.tradeOffs, 240, 'Structural trade-off.'),
+          personaId: matchedPersona.id,
+          stanceLabel: clampSingleLineC2(rawVar.stanceLabel, 40, matchedPersona.defaultStanceLabel),
+          operations: san.operations,
+        });
+        variantEvidence[vid] = san.citations;
+      }
+    }
+  } else {
+    for (const rawVar of candidateInputs.slice(0, 4)) {
+      const san = sanitizeVariantOperationsAndCitations(
+        rawVar.operations,
+        rawVar.frameCitations ?? [],
+        rawVar.connectionCitations ?? [],
+        existing,
+      );
+      strippedAll.push(...san.strippedIds);
+      if (san.operations.length === 0) continue;
+      survivingVariants.push({
+        variantId: rawVar.variantId,
+        label: clampSingleLineC2(rawVar.label, 80, 'Contrastive Variant'),
+        rationale: clampSingleLineC2(rawVar.rationale, 240, 'Grounded rationale.'),
+        tradeOffs: clampSingleLineC2(rawVar.tradeOffs, 240, 'Grounded trade-offs.'),
+        personaId: selectedPersonas.find(p => p.id === rawVar.personaId)?.id ?? selectedPersonas[0].id,
+        stanceLabel: clampSingleLineC2(rawVar.stanceLabel, 40, 'Structural Pitch'),
+        operations: san.operations,
+      });
+      variantEvidence[rawVar.variantId] = san.citations;
+    }
+  }
+
+  // Guarantee C3 contrastive multiplicity (2..4 distinct variants) via deterministic backup
+  let fillIdx = 0;
+  while (survivingVariants.length < desiredCount && fillIdx < 6) {
+    const persona = selectedPersonas[survivingVariants.length % selectedPersonas.length];
+    const det = buildDeterministicPersonaVariant(
+      subgraph,
+      persona,
+      fillIdx,
+      options.goal,
+      session.autonomy,
+    );
+    fillIdx += 1;
+    if (survivingVariants.some(v => v.variantId === det.variant.variantId)) continue;
+
+    const san = sanitizeVariantOperationsAndCitations(
+      det.variant.operations,
+      det.rawFrameCitations,
+      det.rawConnCitations,
+      existing,
+    );
+    strippedAll.push(...san.strippedIds);
+    if (san.operations.length === 0) continue;
+
+    survivingVariants.push({
+      ...det.variant,
+      operations: san.operations,
+    });
+    variantEvidence[det.variant.variantId] = san.citations;
+  }
+
+  const bws = rankVariantsWithBws(survivingVariants);
+  const proposalId = `prop-dramaturg-${subgraph.canonicalBoardDigest.slice(0, 8) || '0000'}-${bws.orderedVariants.length}v`;
+
+  return {
+    canonicalBoardDigest: subgraph.canonicalBoardDigest,
+    inferenceBackend: usedOllama ? 'ollama-local' : 'deterministic-fallback',
+    patchProposal: {
+      kind: 'storyboard-patch-proposal',
+      schemaVersion: 1,
+      proposalId,
+      domain: subgraph.domainId,
+      projectId: subgraph.projectId,
+      basePackDigest: subgraph.canonicalBoardDigest,
+      createdAt: new Date().toISOString(),
+      authorNote: clampSingleLineC2(
+        `Sensor Dramaturg contrastive pitch (${bws.orderedVariants.map(v => v.personaId).join(', ')}): ${options.goal}`,
+        200,
+        'Sensor Dramaturg contrastive pitch.',
+      ),
+      variants: bws.orderedVariants,
+    },
+    variantEvidence,
+    bwsContrastScore: bws.contrastScore,
+    strippedHallucinatedIds: [...new Set(strippedAll)],
+  };
+}
+
+// ─── 3. Inspector Field Punch-Up (C2-Compliant) ──────────────────────────────
+
+export async function punchUpFrameInspector(
+  subgraph: InspectedSubgraphInput,
+  options: {
+    readonly frameId: string;
+    readonly personaId?: string;
+    readonly fields?: readonly string[];
+  },
+): Promise<DramaturgPunchUpOutput> {
+  const targetAnnotated = subgraph.frames.find(f => f.frame.id === options.frameId);
+  if (!targetAnnotated) {
+    throw new Error(
+      `Frame "${options.frameId}" is not present in the inspected subgraph (${subgraph.frames.length} frames).`,
+    );
+  }
+  const frame: MinimalSubgraphFrame = targetAnnotated.frame;
+  const persona = resolveActivePersonas(
+    subgraph.domainId,
+    options.personaId ? [options.personaId] : undefined,
+  )[0];
+
+  const baseContent = buildDomainStarterContent(
+    subgraph.domainId,
+    persona,
+    frame.summary || frame.title,
+  );
+  const filteredPatch =
+    options.fields && options.fields.length > 0
+      ? Object.fromEntries(
+          options.fields.map(field => [
+            field,
+            baseContent[field] ?? `${persona.defaultStanceLabel}: sharpened ${field} for "${frame.title}".`,
+          ]),
+        )
+      : baseContent;
+
+  return {
+    canonicalBoardDigest: subgraph.canonicalBoardDigest,
+    frameId: frame.id,
+    personaId: persona.id,
+    inferenceBackend: 'deterministic-fallback',
+    contentPatch: filteredPatch,
+    suggestedTitle: clampSingleLineC2(frame.title, 80, frame.title),
+    suggestedSummary: clampSingleLineC2(
+      `${frame.summary} [${persona.defaultStanceLabel}]`,
+      140,
+      frame.summary,
+    ),
+    craftNotes: [
+      `${persona.label}: Kept card title <=80 chars and summary <=140 chars single-line (Feature Pass C2), placing deep prose strictly inside inspector content fields.`,
+      `Primary device applied: ${persona.layers.rhetoric.devices[0].name} (weight ${persona.layers.rhetoric.devices[0].weight}).`,
+    ],
+  };
+}
+
+// ─── 4. Motif & Setup-Payoff Tracker ─────────────────────────────────────────
+
+const STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'over', 'under',
+  'when', 'where', 'before', 'after', 'beat', 'scene', 'shot', 'frame', 'title',
+  'summary', 'hero', 'player', 'user', 'their', 'have', 'will', 'must', 'only',
+]);
+
+export function trackSubgraphMotifs(
+  subgraph: InspectedSubgraphInput,
+  explicitMotifs?: readonly string[],
+): DramaturgMotifTrackOutput {
+  const frames = subgraph.frames.map(f => f.frame);
+  if (frames.length === 0) {
+    return {
+      canonicalBoardDigest: subgraph.canonicalBoardDigest,
+      domainId: subgraph.domainId,
+      motifs: [],
+      closureRatio: 1,
+    };
+  }
+
+  let candidateTerms: string[];
+  if (explicitMotifs && explicitMotifs.length > 0) {
+    candidateTerms = explicitMotifs.map(m => m.trim()).filter(Boolean).slice(0, 12);
+  } else {
+    const freq = new Map<string, number>();
+    for (const f of frames) {
+      const words = new Set(
+        `${f.title} ${f.summary} ${JSON.stringify(f.content ?? {})}`
+          .toLowerCase()
+          .split(/[^a-z0-9_]+/)
+          .filter(w => w.length >= 4 && !STOPWORDS.has(w)),
+      );
+      for (const w of words) {
+        freq.set(w, (freq.get(w) ?? 0) + 1);
+      }
+    }
+    candidateTerms = [...freq.entries()]
+      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+      .slice(0, 5)
+      .map(([term]) => term);
+  }
+
+  const motifs: MotifOccurrence[] = candidateTerms.map((term, idx) => {
+    const needle = term.toLowerCase();
+    const hits = frames.filter(f =>
+      `${f.title} ${f.summary} ${JSON.stringify(f.content ?? {})}`.toLowerCase().includes(needle),
+    );
+
+    if (hits.length === 0) {
+      return {
+        motifId: `motif-${idx + 1}`,
+        label: term,
+        setupFrameIds: [],
+        echoFrameIds: [],
+        payoffFrameIds: [],
+        status: 'unearned_payoff',
+        recommendation: `Motif "${term}" has zero grounded appearances in the inspected subgraph; plant an upstream setup beat first.`,
+      };
+    }
+
+    if (hits.length === 1) {
+      const only = hits[0];
+      const isLatePayoff =
+        only.type === 'consequence' || only.type === 'reveal' || only.type === 'set_piece';
+      return {
+        motifId: `motif-${idx + 1}`,
+        label: term,
+        setupFrameIds: isLatePayoff ? [] : [only.id],
+        echoFrameIds: [],
+        payoffFrameIds: isLatePayoff ? [only.id] : [],
+        status: isLatePayoff ? 'unearned_payoff' : 'dangling_setup',
+        recommendation: isLatePayoff
+          ? `Motif "${term}" pays off in "${only.id}" without an earlier setup in the causal cone.`
+          : `Motif "${term}" is planted in "${only.id}" without a downstream callback or payoff beat.`,
+      };
+    }
+
+    return {
+      motifId: `motif-${idx + 1}`,
+      label: term,
+      setupFrameIds: [hits[0].id],
+      echoFrameIds: hits.slice(1, -1).map(h => h.id),
+      payoffFrameIds: [hits[hits.length - 1].id],
+      status: 'resolved',
+      recommendation: `Motif "${term}" arcs cleanly from setup (${hits[0].id}) to payoff (${hits[hits.length - 1].id}).`,
+    };
+  });
+
+  const resolvedCount = motifs.filter(m => m.status === 'resolved').length;
+  const closureRatio =
+    motifs.length === 0 ? 1 : Number((resolvedCount / motifs.length).toFixed(3));
+
+  return {
+    canonicalBoardDigest: subgraph.canonicalBoardDigest,
+    domainId: subgraph.domainId,
+    motifs,
+    closureRatio,
+  };
+}

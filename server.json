@@ -1,0 +1,20 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.mcp-tool-shop-org/sensor-dramaturg",
+  "description": "Evidence-grounded creative dramaturg MCP sidekick for Storyboard OS (12 personas, 8 C3 tools).",
+  "repository": {
+    "url": "https://github.com/mcp-tool-shop-org/sensor-dramaturg",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@mcptoolshop/sensor-dramaturg",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
