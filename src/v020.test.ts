@@ -435,23 +435,36 @@ describe('@mcptoolshop/sensor-dramaturg v0.2.0 — 4-Provider, Nexus RRF, Voice 
           const parsed = JSON.parse(rawBody) as {
             questions: Record<string, { type: string; criteria?: unknown }>;
           };
-          const answers: Record<string, unknown> = {};
+          const answerEntries: Array<[string, unknown]> = [];
           for (const [qid, q] of Object.entries(parsed.questions)) {
+            if (qid === '__proto__' || qid === 'constructor' || qid === 'prototype') {
+              continue;
+            }
             if (q.type === 'choice') {
-              const keys = Object.keys((q.criteria ?? {}) as Record<string, string>);
+              const keys = Object.keys((q.criteria ?? {}) as Record<string, string>).filter(
+                k => k !== '__proto__' && k !== 'constructor' && k !== 'prototype',
+              );
               const chosen = qid === 'best_variant' ? keys[0] : keys[keys.length - 1];
               const probs = Object.fromEntries(
                 keys.map(k => [k, k === chosen ? 0.85 : 0.15 / Math.max(1, keys.length - 1)]),
               );
-              answers[qid] = { type: 'choice', choice: chosen, probabilities: probs, confidence: 0.85 };
+              answerEntries.push([
+                qid,
+                { type: 'choice', choice: chosen, probabilities: probs, confidence: 0.85 },
+              ]);
             } else if (q.type === 'score') {
-              answers[qid] = { type: 'score', score: 3.6, confidence: 0.91 };
+              answerEntries.push([qid, { type: 'score', score: 3.6, confidence: 0.91 }]);
             } else {
-              answers[qid] = { type: 'noul', noul: 0.9, confidence: 0.9 };
+              answerEntries.push([qid, { type: 'noul', noul: 0.9, confidence: 0.9 }]);
             }
           }
           res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ answers, usage: { total_input_tokens: 95, total_output_tokens: 0 } }));
+          res.end(
+            JSON.stringify({
+              answers: Object.fromEntries(answerEntries),
+              usage: { total_input_tokens: 95, total_output_tokens: 0 },
+            }),
+          );
           return;
         }
 
@@ -1314,5 +1327,348 @@ describe('@mcptoolshop/sensor-dramaturg v0.2.0 — 4-Provider, Nexus RRF, Voice 
       parse: () => ({ ok: true }),
     });
     expect(ollOpen.advisories).toContain('CIRCUIT_OPEN:ollama');
+
+    // 8. AI Studio Pre-Tag Durability Suite:
+    //    - 3 consecutive 'confidentiality-blocked' calls NEVER increment or trip the Neon circuit breaker
+    //    - chatNeon 1-shot 'incomplete' -> thinking_level step-down retry + extractNeonOutputText shapes
+    //    - evaluateDecisionsNeon & embedBatchGemini2 HTTP error classifications + empty/non-768 guards
+    //    - probeNeon auth / insecure-http guards
+    //    - createConfiguredNexusEmbedder across 'none' and 'ollama' (/api/embed loopback)
+    //    - Colab error mapping, usage/secret helpers, and colab JSON validation fallback
+    resetProviderCircuitsForTest();
+    process.env.SENSOR_DRAMATURG_PROVIDER = 'neon';
+    process.env.SENSOR_DRAMATURG_MODEL = 'gemini-2.5-pro'; // also verifies deprecated model substitution
+    process.env.GEMINI_API_KEY = 'test-key-durability';
+    process.env.SENSOR_DRAMATURG_GEMINI_BASE_URL = 'http://127.0.0.1:19996';
+
+    for (let i = 0; i < 4; i++) {
+      const blocked = await runStructuredDramaturgPrompt({
+        toolKey: 'dramaturg_critique_subgraph',
+        system: 'sys',
+        prompt: 'EMBARGO UNTIL 2029-01-01 confidential plot twist',
+        jsonSchema: {},
+        parse: raw => raw,
+      });
+      expect(blocked.degraded).toBe(true);
+      expect(blocked.degradedReason).toBe('confidentiality-blocked');
+      expect(
+        blocked.advisories.some(a => a.startsWith('DEPRECATED_GEMINI_MODEL_SUBSTITUTED:')),
+      ).toBe(true);
+    }
+    const postConfidentialStatus = await inspectDramaturgProviderStatus();
+    expect((postConfidentialStatus.circuits as { neonOpen: boolean }).neonOpen).toBe(false);
+
+    // probeNeon auth & non-HTTPS remote rejection
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GOOGLE_API_KEY;
+    const missingKeyProbe = await probeNeon('gemini-4-neon');
+    expect(missingKeyProbe.reachable).toBe(false);
+    expect(missingKeyProbe.reason).toBe('auth');
+
+    process.env.GEMINI_API_KEY = 'test-key-durability';
+    process.env.SENSOR_DRAMATURG_GEMINI_BASE_URL = 'http://example.com';
+    const insecureProbe = await probeNeon('gemini-4-neon');
+    expect(insecureProbe.reachable).toBe(false);
+    expect(insecureProbe.reason).toBe('auth');
+
+    // extractNeonOutputText multi-shape & error branches
+    expect(
+      extractNeonOutputText({
+        steps: [
+          { type: 'thought', content: [{ type: 'text', text: 'hidden' }] },
+          { type: 'model_output', content: [{ type: 'text', text: '{"a":1}' }] },
+        ],
+      }),
+    ).toBe('{"a":1}');
+    expect(extractNeonOutputText({ output_text: '{"b":2}' })).toBe('{"b":2}');
+    expect(
+      extractNeonOutputText({
+        candidates: [{ content: { parts: [{ thought: true, text: 'skip' }, { text: '{"c":3}' }] } }],
+      }),
+    ).toBe('{"c":3}');
+    expect(() => extractNeonOutputText(null)).toThrow();
+    expect(() => extractNeonOutputText({ status: 'incomplete' })).toThrow();
+    expect(() => extractNeonOutputText({ status: 'failed' })).toThrow();
+    expect(() => extractNeonOutputText({ steps: [] })).toThrow();
+
+    // Ephemeral server exercising:
+    // - 1st POST /v1beta/interactions -> status: 'incomplete'
+    // - 2nd POST /v1beta/interactions -> status: 'completed' (stepped-down thinking_level)
+    // - POST /v1beta/decisions -> HTTP 429 rate-limit
+    // - POST :batchEmbedContents -> 1st HTTP 503, 2nd non-768 vector
+    // - POST /api/embed -> valid 768-d Ollama embedding vector
+    let interactionAttempt = 0;
+    let embedAttempt = 0;
+    const durabilityServer = createServer((req, res) => {
+      const url = req.url ?? '';
+      let body = '';
+      req.on('data', chunk => {
+        body += String(chunk);
+      });
+      req.on('end', () => {
+        if (url === '/v1beta/interactions') {
+          interactionAttempt += 1;
+          const parsedBody = JSON.parse(body) as {
+            generation_config?: { thinking_level?: string; max_output_tokens?: number };
+          };
+          if (interactionAttempt === 1) {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ status: 'incomplete' }));
+            return;
+          }
+          expect(parsedBody.generation_config?.max_output_tokens).toBe(32_768);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              status: 'completed',
+              output_text: '{"ok":true}',
+              usage: { total_input_tokens: 40, total_output_tokens: 12, total_thought_tokens: 8 },
+            }),
+          );
+          return;
+        }
+        if (url === '/v1beta/decisions') {
+          res.writeHead(429, { 'Content-Type': 'text/plain' });
+          res.end('RESOURCE_EXHAUSTED quota');
+          return;
+        }
+        if (url.includes(':batchEmbedContents')) {
+          embedAttempt += 1;
+          if (embedAttempt === 1) {
+            res.writeHead(503, { 'Content-Type': 'text/plain' });
+            res.end('Service unavailable');
+            return;
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ embeddings: [{ values: [1, 2, 3] }] }));
+          return;
+        }
+        if (url === '/api/embed') {
+          const parsedEmbed = JSON.parse(body) as { input: string[] };
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              embeddings: parsedEmbed.input.map((_, idx) => Array.from(makeDeterministic768(idx + 5))),
+            }),
+          );
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ name: 'models/gemini-4-neon' }));
+      });
+    });
+
+    const durUrl = await listenLoopback(durabilityServer);
+    try {
+      process.env.SENSOR_DRAMATURG_PROVIDER = 'neon';
+      process.env.SENSOR_DRAMATURG_MODEL = 'gemini-4-neon';
+      process.env.SENSOR_DRAMATURG_GEMINI_BASE_URL = durUrl;
+
+      expect((await probeNeon('gemini-4-neon')).model_available).toBe(true);
+
+      const stepped = await runStructuredDramaturgPrompt({
+        toolKey: 'dramaturg_pitch_variants',
+        system: 'sys',
+        prompt: 'clean public prompt',
+        jsonSchema: {},
+        parse: raw => raw as { ok: boolean },
+      });
+      expect(stepped.ok).toBe(true);
+      expect(interactionAttempt).toBe(2);
+
+      await expect(
+        evaluateDecisionsNeon({
+          input: 'test',
+          questions: { q1: { type: 'noul', instructions: 'yes?' } },
+        }),
+      ).rejects.toThrow(/429/);
+
+      expect(await embedBatchGemini2([])).toEqual([]);
+      await expect(embedBatchGemini2(['first-503'])).rejects.toThrow(/503/);
+      await expect(embedBatchGemini2(['second-bad-dim'])).rejects.toThrow(/768/);
+
+      // Embedder 'none' and 'ollama' (/api/embed)
+      process.env.SENSOR_DRAMATURG_EMBEDDER = 'none';
+      expect(createConfiguredNexusEmbedder()).toBeNull();
+
+      process.env.SENSOR_DRAMATURG_EMBEDDER = 'ollama';
+      process.env.SENSOR_DRAMATURG_OLLAMA_HOST = durUrl;
+      const ollEmbedder = createConfiguredNexusEmbedder();
+      expect(ollEmbedder).not.toBeNull();
+      const ollVecs = await ollEmbedder!.embedBatch(['harbour lantern', 'floodgate lever']);
+      expect(ollVecs).not.toBeNull();
+      expect(ollVecs!.length).toBe(2);
+      expect(ollVecs![0].length).toBe(768);
+    } finally {
+      await new Promise<void>(resolve => durabilityServer.close(() => resolve()));
+    }
+
+    // Colab helpers, validation mismatch fallback, and unreachable probe mapping
+    expect(parseColabUsage('Balance: 14.5 CU').balance_cu).toBe(14.5);
+    expect(scrubColabSecrets('Bearer ya29.secret-token-value')).not.toContain('ya29.secret');
+    expect(sessionExistsInList('sensor-dramaturg L4 running', 'sensor-dramaturg')).toBe(true);
+
+    process.env.SENSOR_DRAMATURG_COLAB_MAX_RATE = '4.5';
+    process.env.SENSOR_DRAMATURG_COLAB_MIN_BALANCE = '2.0';
+    process.env.SENSOR_DRAMATURG_COLAB_CAP_CU = '3.5';
+    process.env.SENSOR_DRAMATURG_COLAB_WALL_MS = '60000';
+    expect(getColabMaxRate()).toBe(4.5);
+    expect(getColabMinBalance()).toBe(2.0);
+    expect(getColabCapCu()).toBe(3.5);
+    expect(getColabWallMs()).toBe(60_000);
+
+    resetProviderCircuitsForTest();
+    process.env.SENSOR_DRAMATURG_PROVIDER = 'colab';
+    setColabExecutorForTest(async () => ({
+      code: 1,
+      stdout: '',
+      stderr: 'authentication required (AUTH_FAILED)',
+    }));
+    const failedColabProbe = await probeColab('qwen2.5:14b', 2_000);
+    expect(failedColabProbe.reachable).toBe(false);
+    expect(await shutdownColabIfOwned()).toBe(false);
+
+    // Full Colab owned-session lifecycle: provision -> bootstrap -> chatColab success -> validation fallback -> shutdownColabIfOwned
+    resetProviderCircuitsForTest();
+    process.env.SENSOR_DRAMATURG_COLAB_AUTO_START = 'true';
+    process.env.SENSOR_DRAMATURG_COLAB_STOP_ON_EXIT = 'true';
+    setColabExecutorForTest(async (args, opts) => {
+      if (args[0] === 'usage') {
+        return { code: 0, stdout: 'Balance: 50.0 CU | Rate: 1.9 CU/hr | Active: 0', stderr: '' };
+      }
+      if (args[0] === 'list' || args[0] === 'ls') {
+        return { code: 0, stdout: '', stderr: '' };
+      }
+      if (args[0] === 'new' || args[0] === 'stop' || args[0] === 'rm' || args[0] === 'delete') {
+        return { code: 0, stdout: 'ok', stderr: '' };
+      }
+      if (args[0] === 'exec' && opts?.stdin) {
+        const m = opts.stdin.match(/__CC_START_([0-9a-f]+)__/);
+        const nonce = m ? m[1] : '0000';
+        const isBootstrap = opts.stdin.includes('ollama daemon inside Colab VM');
+        const payload = isBootstrap
+          ? { ok: true, model: 'qwen2.5:14b', pulled: false }
+          : {
+              status: 200,
+              body: {
+                message: { content: '{"ok":true}' },
+                prompt_eval_count: 32,
+                eval_count: 14,
+              },
+            };
+        return {
+          code: 0,
+          stdout: `__CC_START_${nonce}__${JSON.stringify(payload)}__CC_END_${nonce}__`,
+          stderr: '',
+        };
+      }
+      return { code: 0, stdout: '', stderr: '' };
+    });
+
+    const colabSuccess = await runStructuredDramaturgPrompt({
+      toolKey: 'dramaturg_critique_subgraph',
+      system: 'sys',
+      prompt: 'clean public colab prompt',
+      jsonSchema: {},
+      parse: raw => raw as { ok: boolean },
+    });
+    expect(colabSuccess.ok).toBe(true);
+    expect(colabSuccess.backend).toBe('colab-ollama');
+    expect(colabSuccess.tokensIn).toBe(32);
+
+    const colabValFail = await runStructuredDramaturgPrompt({
+      toolKey: 'dramaturg_critique_subgraph',
+      system: 'sys',
+      prompt: 'clean public colab prompt',
+      jsonSchema: {},
+      parse: () => null,
+    });
+    expect(colabValFail.degradedReason).toBe('validation');
+
+    const ownedSnap = getColabStatusSnapshot();
+    expect(ownedSnap.owned_by_process).toBe(true);
+    expect(ownedSnap.warm_models).toContain('qwen2.5:14b');
+    expect(await shutdownColabIfOwned()).toBe(true);
+
+    // Thinking level clamping branches across Carbon, Flash-Lite, and generic models
+    expect(clampThinkingLevelForModel('gemini-4-carbon', 'xhigh')).toBe('high');
+    expect(clampThinkingLevelForModel('gemini-4-carbon', 'minimal')).toBe('low');
+    expect(clampThinkingLevelForModel('gemini-4-carbon', 'medium')).toBe('medium');
+    expect(clampThinkingLevelForModel('gemini-4-flash-lite', 'xhigh')).toBe('high');
+    expect(clampThinkingLevelForModel('gemini-4-flash-lite', 'minimal')).toBe('minimal');
+    expect(clampThinkingLevelForModel('gemini-custom-preview', 'minimal')).toBe('low');
+    expect(clampThinkingLevelForModel('gemini-custom-preview', 'xhigh')).toBe('high');
+    expect(clampThinkingLevelForModel('gemini-custom-preview', 'medium')).toBe('medium');
+
+    // Nexus dryRun extraction with CanonBundle rules, confidential frame tag, BACKS_CLAIM_WITH_EVIDENCE, and offline/bad-dim embedders
+    const nxWs = mkdtempSync(join(tmpdir(), 'dramaturg-nx-dur-'));
+    try {
+      const sb = new WorkspaceSandbox({ workspaceRoot: nxWs, allowWrite: false });
+      const rawRpg = makeSubgraph('rpg');
+      const spoilerSub: InspectedSubgraphInput = {
+        ...rawRpg,
+        frames: rawRpg.frames.map((entry, idx) =>
+          idx === 0
+            ? {
+                ...entry,
+                frame: {
+                  ...entry.frame,
+                  content: {
+                    ...(entry.frame.content ?? {}),
+                    'rpg:authorOnlyNotes': 'Secret cult traitor note',
+                  },
+                },
+              }
+            : entry,
+        ),
+      };
+      const offlineIngest = await ingestIntoNexus({
+        sandbox: sb,
+        dryRun: true,
+        subgraph: spoilerSub,
+        canonBundle: {
+          canonId: 'canon-dur',
+          version: '1.0.0',
+          domainId: 'rpg',
+          rules: [
+            {
+              ruleId: 'rule-1',
+              dimension: 'doctrineAlignment',
+              polarity: 'must',
+              statement: 'Every floodgate consequence carries faction cost.',
+            },
+          ],
+        },
+        edges: [
+          {
+            edgeId: 'ev-1',
+            predicate: 'BACKS_CLAIM_WITH_EVIDENCE',
+            fromNodeId: 'rpg:proj-v020:f-1',
+            toNodeId: 'rpg:proj-v020:f-2',
+          },
+        ],
+        embedder: {
+          embedderId: 'offline-mock',
+          embedBatch: async () => null,
+        },
+      });
+      expect(offlineIngest.advisories).toContain('EMBEDDER_OFFLINE_LEXICAL_FALLBACK');
+
+      const badDimIngest = await ingestIntoNexus({
+        sandbox: sb,
+        dryRun: true,
+        subgraph: spoilerSub,
+        embedder: {
+          embedderId: 'bad-dim-mock',
+          embedBatch: async texts => texts.map(() => new Float32Array([1, 2, 3])),
+        },
+      });
+      expect(badDimIngest.advisories).toContain('EMBEDDER_DIMENSION_MISMATCH_SKIPPED');
+    } finally {
+      rmSync(nxWs, { recursive: true, force: true });
+    }
+
+    setColabExecutorForTest(null);
+    resetColabStateForTest();
   });
 });
