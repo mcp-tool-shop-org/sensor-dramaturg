@@ -1,6 +1,10 @@
 node_modules/
 dist/
 coverage/
+site/.astro/
+site/dist/
+site/node_modules/
+.polyglot-cache.json
 *.cdx.json
 *.tgz
 .DS_Store
