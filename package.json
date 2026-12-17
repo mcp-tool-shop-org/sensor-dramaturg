@@ -59,11 +59,11 @@
   "homepage": "https://github.com/mcp-tool-shop-org/sensor-dramaturg#readme",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.1",
-    "@storyboard-os/cinematic-domain": "^1.7.0",
-    "@storyboard-os/core": "^1.7.0",
-    "@storyboard-os/marketing-domain": "^1.7.0",
-    "@storyboard-os/rpg-domain": "^1.7.0",
-    "@storyboard-os/screenplay-domain": "^1.7.0",
+    "@storyboard-os/cinematic-domain": "^1.8.0",
+    "@storyboard-os/core": "^1.8.0",
+    "@storyboard-os/marketing-domain": "^1.8.0",
+    "@storyboard-os/rpg-domain": "^1.8.0",
+    "@storyboard-os/screenplay-domain": "^1.8.0",
     "ollama": "^0.6.4",
     "zod": "^4.6.7"
   },
