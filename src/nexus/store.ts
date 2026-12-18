@@ -216,8 +216,6 @@ CREATE TABLE IF NOT EXISTS nexus_nodes (
   updated_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_nexus_nodes_visibility ON nexus_nodes(visibility_tier);
-
 CREATE VIRTUAL TABLE IF NOT EXISTS nexus_nodes_fts USING fts5(
   node_id UNINDEXED,
   title,
@@ -301,6 +299,7 @@ function openHardenedSqlite(dbPath: string, readOnly: boolean): DatabaseSync {
       'visibility_tier',
       "TEXT NOT NULL DEFAULT 'public_safe'",
     );
+    db.exec('CREATE INDEX IF NOT EXISTS idx_nexus_nodes_visibility ON nexus_nodes(visibility_tier);');
     ensureColumnIfMissing(
       db,
       'nexus_receipts',
