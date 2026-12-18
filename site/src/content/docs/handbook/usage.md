@@ -52,7 +52,7 @@ Audits a subgraph against a structured `CanonBundle` (`doctrineKeywords`, `banne
 ## 6. Voice Soundboard Table Read (`dramaturg_table_read`)
 
 Turns any Screenplay, RPG, Cinematic, or Marketing subgraph into an executable vocal table read powered by `@mcptoolshop/voice-soundboard-core@1.3.0`:
-- Assigns distinct approved Kokoro / Piper voices per speaker (18/18 zero-collision across `sensor-dramaturg`'s 12 personas and `sensor-humor`'s 6 mood voices, plus Mandarin `zf_*` / `zm_*` voice support with **hard `0` semitone pitch-shift clamping** so lexical tones are never distorted).
+- Assigns distinct approved Kokoro / Piper voices per speaker (22/22 zero-collision across `sensor-dramaturg`'s 12 personas, 4 table-read spares, and `sensor-humor`'s 6 mood voices, plus Mandarin `zf_*` / `zm_*` voice support with **hard `0` semitone pitch-shift clamping** so lexical tones are never distorted).
 - Emits validated `ComedicVoiceDirectiveV2` cues (`speed` ↔ reciprocal `1 / speed` VITS `length_scale`, `noise_scale` clamped to `[0.35, 0.78]`, `noise_w` clamped to `[0.45, 0.88]`), validates every `ssmlLite` string in linear $O(n)$ time via `parseSsmlLite`, partitions scripts into `SHIP_LIMITS`-compliant `batches[]` (`<= 11,500` chars / `<= 50` cues), builds dual-dialogue OpenTimelineIO (`Timeline.1`) tracks, and proposes a 2-variant Feature Pass C3 `pacingPatchProposal` (`Trim Dialogue` vs. `Extend Shot Duration`) whenever spoken runtime overruns `targetDurationSec`.
 
 ## 7. Cross-Domain Dramaturg Nexus (`dramaturg_nexus_ingest` & `dramaturg_nexus_query`)

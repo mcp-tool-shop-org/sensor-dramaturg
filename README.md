@@ -16,7 +16,7 @@
 
 Evidence-grounded writers-room companion MCP server (`io.github.mcp-tool-shop-org/sensor-dramaturg`) for **[Storyboard OS](https://github.com/mcp-tool-shop-org/storyboard-os)** across **RPG**, **Marketing**, **Cinematic**, and **Screenplay** verticals.
 
-`sensor-dramaturg` gives your LLM a disciplined dramaturgical ensemble — **12 five-layer vertical personas**, **Active Best-Worst Scaling (BWS)** contrastive variant pitching with **Pre-BWS Taste Engine canon hard-vetoes**, a **4-provider inference router** (`deterministic`, local loopback `ollama`, Google Gemini 4 `neon` Interactions + Decisions + `gemini-embedding-2`, and Google Colab `colab`), a **`node:sqlite` + 768-dim RRF Cross-Domain Dramaturg Nexus**, and **18/18 zero-collision Voice Soundboard + OpenTimelineIO table reads** — while strictly preserving Storyboard OS Feature Pass C2 (glanceable cards) and Feature Pass C3 (human-gated contrastive patch review).
+`sensor-dramaturg` gives your LLM a disciplined dramaturgical ensemble — **12 five-layer vertical personas**, **Active Best-Worst Scaling (BWS)** contrastive variant pitching with **Pre-BWS Taste Engine canon hard-vetoes**, a **4-provider inference router** (`deterministic`, local loopback `ollama`, Google Gemini 4 `neon` Interactions + Decisions + `gemini-embedding-2`, and Google Colab `colab`), a **`node:sqlite` + 768-dim RRF Cross-Domain Dramaturg Nexus**, and **22/22 zero-collision Voice Soundboard + OpenTimelineIO table reads** — while strictly preserving Storyboard OS Feature Pass C2 (glanceable cards) and Feature Pass C3 (human-gated contrastive patch review).
 
 ---
 
@@ -43,8 +43,8 @@ Evidence-grounded writers-room companion MCP server (`io.github.mcp-tool-shop-or
 - **Cross-Domain Dramaturg Nexus (`node:sqlite` FTS5 + 768-dim `Float32Array` RRF):**
   - Connects 6 domains (`rpg`, `marketing`, `cinematic`, `screenplay`, `world-forge`, `canon`) and 7 edge predicates inside `<workspace>/.dramaturg-nexus/nexus.sqlite` (`WorkspaceSandbox` `fs.realpathSync` confinement).
   - Pre-filters `PersonaNexusOverlay.forbiddenSources` in SQL `WHERE` (`0.0%` Marketing spoiler leakage verified under `fast-check`), records SHA-256 `NexusReceipt` provenance, and detects cross-domain contradictions (dead/absent speakers, spoiler collisions, unbacked marketing claims, zone jumps).
-- **18/18 Zero-Collision Voice Soundboard & OpenTimelineIO Pacing Loop:**
-  - Powered by `@mcptoolshop/voice-soundboard-core@^1.3.0` (`APPROVED_VOICE_IDS`, `SHIP_LIMITS` `<= 11,500`-char / `<= 50`-cue `batches[]`, linear $O(n)$ `parseSsmlLite`, Mandarin `zf_`/`zm_` zero-pitch-shift guard, and `0` voice collisions with `sensor-humor`'s 6 voices).
+- **22/22 Zero-Collision Voice Soundboard & OpenTimelineIO Pacing Loop:**
+  - Powered by `@mcptoolshop/voice-soundboard-core@^1.3.0` (`APPROVED_VOICE_IDS`, `SHIP_LIMITS` `<= 11,500`-char / `<= 50`-cue `batches[]`, linear $O(n)$ `parseSsmlLite`, Mandarin `zf_`/`zm_` zero-pitch-shift guard, and `0` voice collisions across 12 Dramaturg personas, 4 table-read spares, and `sensor-humor`'s 6 mood voices).
   - Emits an OpenTimelineIO (`Timeline.1`) dual-dialogue reference timeline (`A1_Dialogue_Primary` + `A2_Dialogue_DualOverlap`) and a 2-variant Feature Pass C3 `pacingPatchProposal` whenever spoken dialogue overruns authored shot duration.
 
 ---
@@ -100,7 +100,7 @@ npx -y @mcptoolshop/sensor-dramaturg compass --mode writers-room --embedder npu 
 | `dramaturg_punch_up_inspector` | `true` | `true` | Enrich deep `content.*` inspector fields while keeping C2 card `title` (`<=80`) and `summary` (`<=140`) single-line |
 | `dramaturg_motif_track` | `true` | `true` | Audit setup → echo → payoff trajectories across frames to surface dangling setups and unearned payoffs |
 | `dramaturg_canon_check` | `true` | `true` | Score 4D Taste Engine canon coherence with optional 0-output-token Gemini Decisions API calibration |
-| `dramaturg_table_read` | `true` | `true` | Generate 18/18 zero-collision Voice Soundboard directives, `SHIP_LIMITS` `batches[]`, OTIO `Timeline.1`, and C3 `pacingPatchProposal` |
+| `dramaturg_table_read` | `true` | `true` | Generate 22/22 zero-collision Voice Soundboard directives, `SHIP_LIMITS` `batches[]`, OTIO `Timeline.1`, and C3 `pacingPatchProposal` |
 | `dramaturg_nexus_ingest` | `false` | `true` | Index subgraphs and cross-domain entities into `<workspace>/.dramaturg-nexus/nexus.sqlite` (`--allow-write` or `dryRun: true`) |
 | `dramaturg_nexus_query` | `true` | `true` | Hybrid FTS5 + 768-dim RRF search across 6 studio domains pre-filtered by `PersonaNexusOverlay` spoiler seawalls |
 

@@ -7,7 +7,7 @@ sidebar:
 
 ## 4-Provider Architecture
 
-Sensor Dramaturg `v0.2.0` supports four inference providers with automatic circuit-breaker degradation to deterministic local synthesis:
+Sensor Dramaturg `v0.3.0` supports four inference providers with automatic circuit-breaker degradation to deterministic local synthesis:
 
 | Mode | `SENSOR_DRAMATURG_PROVIDER` | Default Model | Network Activity | Behavior |
 |---|---|---|---|---|
