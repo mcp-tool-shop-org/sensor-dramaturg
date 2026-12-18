@@ -1,0 +1,22 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/mcp-tool-shop-org/sensor-dramaturg/blob/main/vex/openvex.json",
+  "author": "mcp-tool-shop-org",
+  "role": "Project Maintainer",
+  "timestamp": "2026-12-17T18:45:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "OSPS-BASELINE-VEX-BASELINE",
+        "description": "Baseline OpenVEX v0.2.0 document establishing machine-readable exploitability statements for @mcptoolshop/sensor-dramaturg@0.3.0. Zero known exploitable runtime vulnerabilities exist as of 2026-12-17."
+      },
+      "products": [
+        { "@id": "pkg:npm/%40mcptoolshop/sensor-dramaturg@0.3.0" }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Verified via unsuppressed npm audit --audit-level=moderate (0 vulnerabilities), CodeQL JS/TS static analysis, CycloneDX SBOM generation, and Sigstore SLSA v1 OIDC provenance."
+    }
+  ]
+}

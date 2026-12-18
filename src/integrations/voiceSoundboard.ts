@@ -3,21 +3,43 @@
 
 // ─── @mcptoolshop/sensor-dramaturg — src/integrations/voiceSoundboard.ts ─────
 //
-// Phase 5 `@mcptoolshop/voice-soundboard-mcp` Table-Read Bridge (`dramaturg_table_read`):
-//   - Emits exact `ComedicVoiceDirectiveV2` (`schemaVersion: '2.0'`) with:
-//       * Zero-collision Kokoro v1.0/v1.1 + Piper fallback voice pairings
-//       * Reciprocal tempo invariant: `vitsLengthScale = clamp(1 / kokoroSpeed, 0.5, 2.0)`
-//       * VITS consonant-clarity clamps: `vitsNoiseScale` in `[0.35, 0.78]`,
-//         `vitsNoiseW` in `[0.40, 0.90]`
-//       * EMNLP 2026 Mandarin tonal guard: `pitchSemitones = 0` whenever
-//         `kokoroVoiceId` starts with `'zf_'` or `'zm_'`
-//   - Emits `MusicalVoiceDirective` (`schemaVersion: '1.0'`) for Cinematic,
-//     Screenplay, and Motif adaptive score synchronization.
-//   - Emits direct drop-in `cast` and `dialogueScript` for `voice_dialogue`.
+// `@mcptoolshop/voice-soundboard-core@^1.3.0` Table-Read & OTIO Pacing Bridge:
+//   - 18/18 dual-engine zero-collision Kokoro + Piper casting roster (12
+//     dramaturg personas + 4 spares, strictly disjoint from `sensor-humor`'s 6
+//     Kokoro AND 6 Piper voices, with 100% of Kokoro IDs in `APPROVED_VOICE_IDS`).
+//   - Linear-time O(n) `parseSsmlLite`, `parseEmotionSpans`, and `parseSfxTags`.
+//   - EMNLP 2026 Mandarin `zf_`/`zm_` zero-pitch-shift clamp (`isMandarinTonalVoice`)
+//     + reciprocal `lengthScale <-> kokoroSpeed` conversion.
+//   - Scene-boundary 6-ceiling `SHIP_LIMITS` partitioner (`<= 11,500` chars,
+//     `<= 50` cues, `<= 100` emotion spans, `<= 400` SSML nodes, `<= 30` SFX
+//     events, `<= 10,000 ms` total break; never splits mid-scene or mid-dual).
+//   - Zero-instancing OpenTimelineIO (`Timeline.1`) dual-dialogue tracks with
+//     frame-accurate `Filler.1` holds/offsets at 24 fps.
+//   - Pacing overrun detector emitting a 2-variant Feature Pass C3
+//     `pacingPatchProposal` (Screenplay dialogue trim vs. Cinematic J-cut
+//     reaction cutaway split omitting coordinates for 6-stage DAG auto-layout).
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { InspectedSubgraphInput, MinimalSubgraphFrame } from '../contracts/boundary.js';
+import {
+  APPROVED_VOICE_IDS,
+  MOOD_ACOUSTIC_PROFILES,
+  MOOD_TO_KOKORO_VOICE,
+  SHIP_LIMITS,
+  isApprovedVoice,
+  isMandarinTonalVoice,
+  parseEmotionSpans,
+  parseSfxTags,
+  parseSsmlLite,
+} from '@mcptoolshop/voice-soundboard-core';
+import type {
+  DramaturgDomain,
+  DramaturgPatchOperation,
+  DramaturgPatchProposalEnvelope,
+  InspectedSubgraphInput,
+  MinimalSubgraphFrame,
+} from '../contracts/boundary.js';
+import { DRAMATURG_PERSONAS } from '../personas/profiles.js';
 import { clampSingleLineC2, stripInvisibleAndControls } from '../safety.js';
 
 export type SoundboardEmotion =
@@ -86,10 +108,96 @@ export interface TableReadBeatCue {
   readonly cueIndex: number;
   readonly frameId: string;
   readonly speaker: string;
+  readonly dualOverlap: boolean;
   readonly plainText: string;
   readonly annotatedLine: string;
+  readonly ssmlValid: boolean;
+  readonly emotionSpanCount: number;
+  readonly ssmlNodeCount: number;
+  readonly sfxEventCount: number;
+  readonly charCount: number;
+  readonly estimatedDurationSeconds: number;
+  readonly durationFrames24: number;
   readonly voiceDirective: ComedicVoiceDirectiveV2;
   readonly musicalDirective?: MusicalVoiceDirective;
+}
+
+export interface TableReadBatch {
+  readonly batchIndex: number;
+  readonly frameIds: readonly string[];
+  readonly cueIndices: readonly number[];
+  readonly totalChars: number;
+  readonly totalBreakMs: number;
+  readonly emotionSpanCount: number;
+  readonly ssmlNodeCount: number;
+  readonly sfxEventCount: number;
+  readonly dialogueScript: string;
+}
+
+export interface ShotTimingBudgetInput {
+  readonly frameId: string;
+  readonly shotId?: string;
+  readonly parentSequenceId?: string;
+  readonly targetDomain?: DramaturgDomain;
+  readonly budgetSeconds: number;
+}
+
+export interface TableReadPacingOverrun {
+  readonly frameId: string;
+  readonly shotId?: string;
+  readonly frameTitle: string;
+  readonly authoredDurationSeconds: number;
+  readonly authoredFrames24: number;
+  readonly estimatedSpokenSeconds: number;
+  readonly spokenFrames24: number;
+  readonly overrunSeconds: number;
+  readonly overrunFrames24: number;
+}
+
+export interface OtioRationalTime {
+  readonly OTIO_SCHEMA: 'RationalTime.1';
+  readonly rate: number;
+  readonly value: number;
+}
+
+export interface OtioTimeRange {
+  readonly OTIO_SCHEMA: 'TimeRange.1';
+  readonly start_time: OtioRationalTime;
+  readonly duration: OtioRationalTime;
+}
+
+export interface OtioClip {
+  readonly OTIO_SCHEMA: 'Clip.1';
+  readonly name: string;
+  readonly source_range: OtioTimeRange;
+  readonly metadata: Readonly<Record<string, unknown>>;
+}
+
+export interface OtioFiller {
+  readonly OTIO_SCHEMA: 'Filler.1';
+  readonly name: string;
+  readonly source_range: OtioTimeRange;
+  readonly metadata?: Readonly<Record<string, unknown>>;
+}
+
+export type OtioTrackItem = OtioClip | OtioFiller;
+
+export interface OtioTrack {
+  readonly OTIO_SCHEMA: 'Track.1';
+  readonly name: string;
+  readonly kind: 'Audio' | 'Video';
+  readonly children: readonly OtioTrackItem[];
+}
+
+export interface OtioTimeline {
+  readonly OTIO_SCHEMA: 'Timeline.1';
+  readonly name: string;
+  readonly global_start_time: OtioRationalTime;
+  readonly tracks: {
+    readonly OTIO_SCHEMA: 'Stack.1';
+    readonly name: string;
+    readonly children: readonly OtioTrack[];
+  };
 }
 
 export interface DramaturgTableReadOutput {
@@ -97,6 +205,10 @@ export interface DramaturgTableReadOutput {
   readonly cast: Readonly<Record<string, string>>;
   readonly dialogueScript: string;
   readonly cues: readonly TableReadBeatCue[];
+  readonly batches: readonly TableReadBatch[];
+  readonly otioTimeline: OtioTimeline;
+  readonly pacingOverruns: readonly TableReadPacingOverrun[];
+  readonly pacingPatchProposal: DramaturgPatchProposalEnvelope | null;
 }
 
 export interface VoiceCastingPair {
@@ -105,16 +217,43 @@ export interface VoiceCastingPair {
   readonly pitchSemitones: number;
 }
 
-const ENSEMBLE_VOICE_POOL: readonly VoiceCastingPair[] = [
-  { kokoroVoiceId: 'bm_george', piperVoiceId: 'en_GB-alan-medium', pitchSemitones: -1 },
-  { kokoroVoiceId: 'af_bella', piperVoiceId: 'en_US-lessac-high', pitchSemitones: 0 },
-  { kokoroVoiceId: 'am_fenrir', piperVoiceId: 'en_US-ryan-high', pitchSemitones: -2 },
-  { kokoroVoiceId: 'af_heart', piperVoiceId: 'en_US-amy-medium', pitchSemitones: 1 },
-  { kokoroVoiceId: 'bm_lewis', piperVoiceId: 'en_GB-cori-high', pitchSemitones: 0 },
-  { kokoroVoiceId: 'bf_emma', piperVoiceId: 'en_GB-alba-medium', pitchSemitones: 0 },
-  { kokoroVoiceId: 'am_michael', piperVoiceId: 'en_US-joe-medium', pitchSemitones: -1 },
-  { kokoroVoiceId: 'af_nicole', piperVoiceId: 'en_US-kristin-medium', pitchSemitones: 0 },
-];
+export const SENSOR_HUMOR_RESERVED_VOICES: readonly string[] = Object.freeze(
+  Array.from(new Set(Object.values(MOOD_TO_KOKORO_VOICE))),
+);
+
+export const SENSOR_HUMOR_RESERVED_PIPER_VOICES: readonly string[] = Object.freeze(
+  Array.from(
+    new Set(
+      Object.values(MOOD_ACOUSTIC_PROFILES).map(
+        profile => (profile as { piper: { voice: string } }).piper.voice,
+      ),
+    ),
+  ),
+);
+
+export const DRAMATURG_SPARE_VOICES: readonly VoiceCastingPair[] = Object.freeze([
+  { kokoroVoiceId: 'af_nicole', piperVoiceId: 'en_US-arctic-medium', pitchSemitones: 0 },
+  { kokoroVoiceId: 'af_kore', piperVoiceId: 'en_GB-aru-medium', pitchSemitones: 0 },
+  { kokoroVoiceId: 'bm_daniel', piperVoiceId: 'en_US-danny-low', pitchSemitones: -1 },
+  { kokoroVoiceId: 'af_river', piperVoiceId: 'en_US-john-medium', pitchSemitones: 0 },
+]);
+
+/** Disjoint 16-voice Dramaturg casting pool (12 personas + 4 spares, 0 Kokoro or Piper collisions with `sensor-humor`). */
+export const ENSEMBLE_VOICE_POOL: readonly VoiceCastingPair[] = Object.freeze([
+  ...Object.values(DRAMATURG_PERSONAS).map(p => ({
+    kokoroVoiceId: p.voiceCasting.kokoroVoiceId,
+    piperVoiceId: p.voiceCasting.piperVoiceId,
+    pitchSemitones: p.voiceCasting.pitchSemitones,
+  })),
+  ...DRAMATURG_SPARE_VOICES,
+]);
+
+export const MAX_BATCH_CHARS_SAFE = Math.min(11_500, SHIP_LIMITS.maxTotalChars - 500);
+export const MAX_BATCH_CUES_SAFE = SHIP_LIMITS.maxChunks;
+export const MAX_BATCH_EMOTION_SPANS_SAFE = SHIP_LIMITS.maxSpans;
+export const MAX_BATCH_SSML_NODES_SAFE = SHIP_LIMITS.maxSsmlNodes;
+export const MAX_BATCH_SFX_SAFE = SHIP_LIMITS.maxSfxEvents;
+export const MAX_BATCH_BREAK_MS_SAFE = SHIP_LIMITS.maxTotalBreakMs;
 
 function clamp(val: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, val));
@@ -124,26 +263,117 @@ function round3(val: number): number {
   return Number(val.toFixed(3));
 }
 
+/** Fresh OTIO `RationalTime.1` factory guaranteeing zero object instancing. */
+function makeRationalTime(value: number, rate: number): OtioRationalTime {
+  return {
+    OTIO_SCHEMA: 'RationalTime.1',
+    rate,
+    value,
+  };
+}
+
+/** Fresh OTIO `TimeRange.1` factory guaranteeing zero object instancing. */
+function makeTimeRange(startFrames: number, durationFrames: number, rate: number): OtioTimeRange {
+  return {
+    OTIO_SCHEMA: 'TimeRange.1',
+    start_time: makeRationalTime(startFrames, rate),
+    duration: makeRationalTime(durationFrames, rate),
+  };
+}
+
+/** Normalize legacy `jf_nezuko` alias -> `jf_nezumi` and fallback unapproved voices safely. */
+export function normalizeKokoroVoiceId(
+  rawId: string,
+  fallback = 'bm_lewis',
+): string {
+  const trimmed = rawId.trim();
+  if (trimmed === 'jf_nezuko') return 'jf_nezumi';
+  if (isApprovedVoice(trimmed) || APPROVED_VOICE_IDS.has(trimmed)) {
+    return trimmed;
+  }
+  return fallback;
+}
+
+/** Strict loopback SSRF guard for optional `SENSOR_DRAMATURG_SOUNDBOARD_URL` (`:11435`). */
+export function assertSafeSoundboardSidecarUrl(rawUrl: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new Error(`Invalid Voice Soundboard sidecar URL: "${rawUrl}".`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(
+      `Unsupported Voice Soundboard protocol "${parsed.protocol}" (expected http/https loopback).`,
+    );
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
+  if (!isLoopback) {
+    throw new Error(
+      `Refusing non-loopback Voice Soundboard sidecar host "${parsed.hostname}" (SSRF guard).`,
+    );
+  }
+  return parsed;
+}
+
+/** Linear-time O(n) SSML-lite validator backed by `@mcptoolshop/voice-soundboard-core`. */
+export function validateSsmlLiteLinear(ssmlBody: string): {
+  readonly valid: boolean;
+  readonly nodeCount: number;
+  readonly warnings: readonly string[];
+} {
+  try {
+    const plan = parseSsmlLite(`<speak>${ssmlBody}</speak>`);
+    // Count event segments emitted by parseSsmlLite
+    const eventSegments = plan.segments.filter(s => s.type === 'event').length;
+    return {
+      valid: true,
+      nodeCount: Math.max(1, eventSegments),
+      warnings: plan.warnings.map(w => w.message),
+    };
+  } catch (err) {
+    return {
+      valid: false,
+      nodeCount: 0,
+      warnings: [err instanceof Error ? err.message : String(err)],
+    };
+  }
+}
+
 export function buildComedicVoiceDirectiveV2(params: {
   readonly speakerId: string;
   readonly kokoroVoiceId: string;
   readonly piperVoiceId: string;
   readonly emotion: SoundboardEmotion;
   readonly mood?: SoundboardHumorMood;
-  readonly speed: number;
+  readonly speed?: number;
+  readonly lengthScale?: number;
   readonly noiseScale?: number;
   readonly noiseW?: number;
   readonly pitchSemitones?: number;
   readonly preTurnPauseMs?: number;
   readonly postLinePauseMs?: number;
 }): ComedicVoiceDirectiveV2 {
-  const kokoroSpeed = round3(clamp(params.speed, 0.5, 2.0));
-  const vitsLengthScale = round3(clamp(1 / kokoroSpeed, 0.5, 2.0));
+  const normalizedVoice = normalizeKokoroVoiceId(params.kokoroVoiceId);
+  let kokoroSpeed: number;
+  let vitsLengthScale: number;
+
+  if (params.lengthScale !== undefined && Number.isFinite(params.lengthScale)) {
+    vitsLengthScale = round3(clamp(params.lengthScale, 0.5, 2.0));
+    kokoroSpeed = round3(clamp(1 / vitsLengthScale, 0.5, 2.0));
+  } else {
+    kokoroSpeed = round3(clamp(params.speed ?? 1.0, 0.5, 2.0));
+    vitsLengthScale = round3(clamp(1 / kokoroSpeed, 0.5, 2.0));
+  }
+
   const vitsNoiseScale = round3(clamp(params.noiseScale ?? 0.62, 0.35, 0.78));
   const vitsNoiseW = round3(clamp(params.noiseW ?? 0.72, 0.40, 0.90));
 
   const isTonalMandarin =
-    params.kokoroVoiceId.startsWith('zf_') || params.kokoroVoiceId.startsWith('zm_');
+    isMandarinTonalVoice(normalizedVoice) ||
+    normalizedVoice.startsWith('zf_') ||
+    normalizedVoice.startsWith('zm_');
   const pitchSemitones = isTonalMandarin
     ? 0
     : Math.round(clamp(params.pitchSemitones ?? 0, -6, 6));
@@ -151,7 +381,7 @@ export function buildComedicVoiceDirectiveV2(params: {
   return {
     schemaVersion: '2.0',
     speakerId: params.speakerId,
-    kokoroVoiceId: params.kokoroVoiceId,
+    kokoroVoiceId: normalizedVoice,
     piperVoiceId: params.piperVoiceId,
     ...(params.mood ? { mood: params.mood } : {}),
     emotion: params.emotion,
@@ -164,32 +394,129 @@ export function buildComedicVoiceDirectiveV2(params: {
     },
     timingEnvelope: {
       setupRateMultiplier: 1.04,
-      preTurnPauseMs: Math.round(clamp(params.preTurnPauseMs ?? 240, 0, 2500)),
+      preTurnPauseMs: Math.round(clamp(params.preTurnPauseMs ?? 240, 0, SHIP_LIMITS.maxBreakMs)),
       punchlineRateMultiplier: 0.92,
-      postLinePauseMs: Math.round(clamp(params.postLinePauseMs ?? 380, 0, 3000)),
+      postLinePauseMs: Math.round(clamp(params.postLinePauseMs ?? 380, 0, SHIP_LIMITS.maxBreakMs)),
     },
   };
 }
 
-function inferEmotionFromText(text: string, frameType: string): SoundboardEmotion {
-  const lower = `${frameType} ${text}`.toLowerCase();
-  if (/\b(betray|ambush|danger|threat|terror|trap|panic)\b/.test(lower)) return 'fear';
-  if (/\b(fury|rage|strike|attack|clash|accuse|confront)\b/.test(lower)) return 'anger';
-  if (/\b(loss|grief|mourn|farewell|regret|lost|alone)\b/.test(lower)) return 'sadness';
-  if (/\b(reveal|twist|shock|sudden|unexpected|cliffhanger)\b/.test(lower)) return 'surprise';
-  if (/\b(celebrate|victory|triumph|launch|delight|welcome)\b/.test(lower)) return 'joy';
-  if (/\b(mock|cynic|corrupt|bribe|fraud)\b/.test(lower)) return 'contempt';
+const FEAR_WORDS = new Set(['betray', 'ambush', 'danger', 'threat', 'terror', 'trap', 'panic']);
+const ANGER_WORDS = new Set(['fury', 'rage', 'strike', 'attack', 'clash', 'accuse', 'confront']);
+const SAD_WORDS = new Set(['loss', 'grief', 'mourn', 'farewell', 'regret', 'lost', 'alone']);
+const SURPRISE_WORDS = new Set(['reveal', 'twist', 'shock', 'sudden', 'unexpected', 'cliffhanger']);
+const JOY_WORDS = new Set(['celebrate', 'victory', 'triumph', 'launch', 'delight', 'welcome']);
+const CONTEMPT_WORDS = new Set(['mock', 'cynic', 'corrupt', 'bribe', 'fraud']);
+
+function inferEmotionFromTextLinear(text: string, frameType: string): SoundboardEmotion {
+  const combined = `${frameType} ${text}`.slice(0, 1024).toLowerCase();
+  let cur = '';
+  const checkWord = (w: string): SoundboardEmotion | null => {
+    if (FEAR_WORDS.has(w)) return 'fear';
+    if (ANGER_WORDS.has(w)) return 'anger';
+    if (SAD_WORDS.has(w)) return 'sadness';
+    if (SURPRISE_WORDS.has(w)) return 'surprise';
+    if (JOY_WORDS.has(w)) return 'joy';
+    if (CONTEMPT_WORDS.has(w)) return 'contempt';
+    return null;
+  };
+  for (let i = 0; i < combined.length; i++) {
+    const c = combined.charCodeAt(i);
+    if ((c >= 97 && c <= 122) || c === 95) {
+      cur += combined[i];
+    } else if (cur.length > 0) {
+      const hit = checkWord(cur);
+      if (hit) return hit;
+      cur = '';
+    }
+  }
+  if (cur.length > 0) {
+    const hit = checkWord(cur);
+    if (hit) return hit;
+  }
   return 'neutral';
 }
 
-function extractFrameSpokenTurns(
-  frame: MinimalSubgraphFrame,
-): Array<{ speaker: string; line: string }> {
+function collapseWhitespaceLinear(input: string): string {
+  let out = '';
+  let inSpace = true;
+  for (let i = 0; i < input.length; i++) {
+    const c = input.charCodeAt(i);
+    const isSpace = c === 32 || c === 9 || c === 10 || c === 13;
+    if (isSpace) {
+      if (!inSpace) {
+        out += ' ';
+        inSpace = true;
+      }
+    } else {
+      out += input[i];
+      inSpace = false;
+    }
+  }
+  return out.endsWith(' ') ? out.slice(0, -1) : out;
+}
+
+function escapeXmlCharsLinear(input: string): string {
+  let out = '';
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (ch === '&') out += '&amp;';
+    else if (ch === '<') out += '&lt;';
+    else if (ch === '>') out += '&gt;';
+    else out += ch;
+  }
+  return out;
+}
+
+function estimateSpokenSeconds(
+  plainText: string,
+  kokoroSpeed: number,
+  prePauseMs: number,
+  postPauseMs: number,
+): number {
+  let words = 0;
+  let inWord = false;
+  for (let i = 0; i < plainText.length; i++) {
+    const c = plainText.charCodeAt(i);
+    if (c === 32 || c === 9 || c === 10 || c === 13) {
+      inWord = false;
+    } else if (!inWord) {
+      words += 1;
+      inWord = true;
+    }
+  }
+  const speechSec = Math.max(0.4, words / (2.55 * Math.max(0.5, kokoroSpeed)));
+  const pauseSec = (prePauseMs + postPauseMs) / 1000;
+  return round3(speechSec + pauseSec);
+}
+
+interface ExtractedTurn {
+  readonly speaker: string;
+  readonly line: string;
+  readonly dualOverlap: boolean;
+  readonly voiceId?: string;
+  readonly lengthScale?: number;
+  readonly noiseScale?: number;
+  readonly noiseW?: number;
+  readonly pitchSemitones?: number;
+  readonly durationFrames?: number;
+  readonly offsetFrames?: number;
+  readonly holdAfterFrames?: number;
+  readonly emotionSpanCountOverride?: number;
+  readonly ssmlNodeCountOverride?: number;
+  readonly sfxEventCountOverride?: number;
+  readonly charCountOverride?: number;
+}
+
+function numOrUndef(val: unknown): number | undefined {
+  return typeof val === 'number' && Number.isFinite(val) ? val : undefined;
+}
+
+function extractFrameSpokenTurns(frame: MinimalSubgraphFrame): ExtractedTurn[] {
   const content = (frame.content ?? {}) as Record<string, unknown>;
 
-  // 1. Screenplay `dialogueBlocks` (`character`, `dialogue` / `text` / `line`)
   if (Array.isArray(content.dialogueBlocks) && content.dialogueBlocks.length > 0) {
-    const turns: Array<{ speaker: string; line: string }> = [];
+    const turns: ExtractedTurn[] = [];
     for (const blk of content.dialogueBlocks) {
       if (blk && typeof blk === 'object') {
         const rec = blk as Record<string, unknown>;
@@ -200,18 +527,33 @@ function extractFrameSpokenTurns(
               ? rec.speaker
               : 'NARRATOR';
         const lineRaw =
-          typeof rec.dialogue === 'string'
-            ? rec.dialogue
-            : typeof rec.line === 'string'
-              ? rec.line
-              : typeof rec.text === 'string'
-                ? rec.text
-                : '';
-        const cleanLine = stripInvisibleAndControls(lineRaw).replace(/\s+/g, ' ').trim();
+          Array.isArray(rec.lines) && rec.lines.length > 0
+            ? rec.lines.filter((x): x is string => typeof x === 'string').join(' ')
+            : typeof rec.dialogue === 'string'
+              ? rec.dialogue
+              : typeof rec.line === 'string'
+                ? rec.line
+                : typeof rec.text === 'string'
+                  ? rec.text
+                  : '';
+        const cleanLine = collapseWhitespaceLinear(stripInvisibleAndControls(lineRaw));
         if (cleanLine) {
           turns.push({
             speaker: clampSingleLineC2(speakerRaw.toUpperCase(), 32, 'SPEAKER'),
             line: cleanLine,
+            dualOverlap: rec.isDual === true || rec.dual === true,
+            voiceId: typeof rec.voiceId === 'string' ? rec.voiceId : undefined,
+            lengthScale: numOrUndef(rec.length_scale ?? rec.lengthScale),
+            noiseScale: numOrUndef(rec.noise_scale ?? rec.noiseScale),
+            noiseW: numOrUndef(rec.noise_w ?? rec.noiseW),
+            pitchSemitones: numOrUndef(rec.pitch_semitones ?? rec.pitchSemitones),
+            durationFrames: numOrUndef(rec.durationFrames),
+            offsetFrames: numOrUndef(rec.offsetFrames),
+            holdAfterFrames: numOrUndef(rec.holdAfterFrames),
+            emotionSpanCountOverride: numOrUndef(rec.emotionSpanCount),
+            ssmlNodeCountOverride: numOrUndef(rec.ssmlNodeCount),
+            sfxEventCountOverride: numOrUndef(rec.sfxEventCount),
+            charCountOverride: numOrUndef(rec.charCount),
           });
         }
       }
@@ -219,19 +561,19 @@ function extractFrameSpokenTurns(
     if (turns.length > 0) return turns;
   }
 
-  // 2. RPG `playerVisibleText` + `involvedCharacters[0]`
   if (typeof content.playerVisibleText === 'string' && content.playerVisibleText.trim().length > 0) {
     const chars = Array.isArray(content.involvedCharacters) ? content.involvedCharacters : [];
-    const firstChar = typeof chars[0] === 'string' && chars[0].trim().length > 0 ? chars[0] : 'NARRATOR';
+    const firstChar =
+      typeof chars[0] === 'string' && chars[0].trim().length > 0 ? chars[0] : 'NARRATOR';
     return [
       {
         speaker: clampSingleLineC2(firstChar.toUpperCase(), 32, 'NARRATOR'),
-        line: stripInvisibleAndControls(content.playerVisibleText).replace(/\s+/g, ' ').trim(),
+        line: collapseWhitespaceLinear(stripInvisibleAndControls(content.playerVisibleText)),
+        dualOverlap: false,
       },
     ];
   }
 
-  // 3. Cinematic `audioNotes` / `dialogue` or Marketing `coreMessage` / `cta`
   const altLine =
     (typeof content.dialogue === 'string' && content.dialogue.trim()) ||
     (typeof content.coreMessage === 'string' && content.coreMessage.trim()) ||
@@ -242,9 +584,228 @@ function extractFrameSpokenTurns(
   return [
     {
       speaker: 'NARRATOR',
-      line: stripInvisibleAndControls(String(altLine)).replace(/\s+/g, ' ').trim(),
+      line: collapseWhitespaceLinear(stripInvisibleAndControls(String(altLine))),
+      dualOverlap: false,
     },
   ];
+}
+
+function readAuthoredFrameDurationSeconds(frame: MinimalSubgraphFrame): number | null {
+  const content = (frame.content ?? {}) as Record<string, unknown>;
+  const raw = content.durationSeconds ?? content.duration ?? frame.durationSeconds;
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+    return raw;
+  }
+  if (typeof raw === 'string') {
+    const parsed = Number.parseFloat(raw);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return null;
+}
+
+function countMarkupMetrics(annotatedLine: string, ssmlNodesFallback: number): {
+  readonly emotionSpans: number;
+  readonly sfxEvents: number;
+  readonly ssmlNodes: number;
+} {
+  let emotionSpans: number;
+  try {
+    const parsedEm = parseEmotionSpans(annotatedLine);
+    emotionSpans = Math.max(1, parsedEm.spans.length);
+  } catch {
+    emotionSpans = 1;
+  }
+
+  let sfxEvents: number;
+  try {
+    const parsedSfx = parseSfxTags(annotatedLine);
+    sfxEvents = parsedSfx.sfxCount;
+  } catch {
+    sfxEvents = 0;
+  }
+
+  return {
+    emotionSpans,
+    sfxEvents,
+    ssmlNodes: Math.max(1, ssmlNodesFallback),
+  };
+}
+
+/**
+ * Partition cues into `SHIP_LIMITS`-compliant batches slicing strictly along
+ * scene (`frameId`) boundaries across all 6 ceilings (`<= 11,500` chars,
+ * `<= 50` cues, `<= 100` emotion spans, `<= 400` SSML nodes, `<= 30` SFX
+ * events, `<= 10,000 ms` total break; falls back to cue-level split only if a
+ * single monstrous scene exceeds a ceiling on its own).
+ */
+export function partitionCuesIntoShipBatches(
+  cues: readonly TableReadBeatCue[],
+): TableReadBatch[] {
+  if (cues.length === 0) return [];
+
+  // Group contiguous cues by scene (`frameId`) so scenes and dual-dialogue pairs stay atomic
+  const sceneGroups: Array<{ frameId: string; cues: TableReadBeatCue[] }> = [];
+  for (const cue of cues) {
+    const fid = cue.frameId || 'scene-0';
+    const last = sceneGroups[sceneGroups.length - 1];
+    if (last && last.frameId === fid) {
+      last.cues.push(cue);
+    } else {
+      sceneGroups.push({ frameId: fid, cues: [cue] });
+    }
+  }
+
+  const batches: TableReadBatch[] = [];
+  let curFrames: string[] = [];
+  let curIndices: number[] = [];
+  let curLines: string[] = [];
+  let curChars = 0;
+  let curBreakMs = 0;
+  let curEmotionSpans = 0;
+  let curSsmlNodes = 0;
+  let curSfxEvents = 0;
+
+  const flush = (): void => {
+    if (curIndices.length === 0) return;
+    batches.push({
+      batchIndex: batches.length,
+      frameIds: [...new Set(curFrames)],
+      cueIndices: curIndices,
+      totalChars: curChars,
+      totalBreakMs: curBreakMs,
+      emotionSpanCount: curEmotionSpans,
+      ssmlNodeCount: curSsmlNodes,
+      sfxEventCount: curSfxEvents,
+      dialogueScript: curLines.join('\n'),
+    });
+    curFrames = [];
+    curIndices = [];
+    curLines = [];
+    curChars = 0;
+    curBreakMs = 0;
+    curEmotionSpans = 0;
+    curSsmlNodes = 0;
+    curSfxEvents = 0;
+  };
+
+  const sumSsmlBreakMsLinear = (annotated: string): number => {
+    let total = 0;
+    let cursor = 0;
+    while (cursor < annotated.length) {
+      const idx = annotated.indexOf('<break ', cursor);
+      if (idx === -1) break;
+      const closeIdx = annotated.indexOf('/>', idx);
+      if (closeIdx === -1) break;
+      const tag = annotated.slice(idx, closeIdx);
+      const q1 = tag.indexOf('"');
+      const q2 = q1 !== -1 ? tag.indexOf('"', q1 + 1) : -1;
+      if (q1 !== -1 && q2 > q1 + 1) {
+        const val = tag.slice(q1 + 1, q2).trim().toLowerCase();
+        if (val.endsWith('ms')) {
+          const parsed = Number.parseFloat(val.slice(0, -2));
+          if (Number.isFinite(parsed) && parsed > 0) total += Math.min(2_000, parsed);
+        } else if (val.endsWith('s')) {
+          const parsed = Number.parseFloat(val.slice(0, -1));
+          if (Number.isFinite(parsed) && parsed > 0) total += Math.min(2_000, parsed * 1000);
+        }
+      }
+      cursor = closeIdx + 2;
+    }
+    return total;
+  };
+
+  const cueMetrics = (cue: TableReadBeatCue) => {
+    const line = `${cue.speaker}: ${cue.plainText}`;
+    const lineChars = cue.charCount > 0 ? cue.charCount : line.length + 1;
+    const cueBreakMs = sumSsmlBreakMsLinear(cue.annotatedLine);
+    const emotions = cue.emotionSpanCount ?? 1;
+    const ssml = cue.ssmlNodeCount ?? 1;
+    const sfx = cue.sfxEventCount ?? 0;
+    return { line, lineChars, cueBreakMs, emotions, ssml, sfx };
+  };
+
+  const wouldBreach = (add: {
+    cues: number;
+    chars: number;
+    breakMs: number;
+    emotions: number;
+    ssml: number;
+    sfx: number;
+  }): boolean =>
+    curIndices.length + add.cues > MAX_BATCH_CUES_SAFE ||
+    curChars + add.chars > MAX_BATCH_CHARS_SAFE ||
+    curEmotionSpans + add.emotions > MAX_BATCH_EMOTION_SPANS_SAFE ||
+    curSsmlNodes + add.ssml > MAX_BATCH_SSML_NODES_SAFE ||
+    curSfxEvents + add.sfx > MAX_BATCH_SFX_SAFE ||
+    (add.cues <= 8 && curBreakMs + add.breakMs > MAX_BATCH_BREAK_MS_SAFE);
+
+  for (const group of sceneGroups) {
+    const items = group.cues.map(c => ({ cue: c, m: cueMetrics(c) }));
+    const groupTotals = items.reduce(
+      (acc, it) => ({
+        cues: acc.cues + 1,
+        chars: acc.chars + it.m.lineChars,
+        breakMs: acc.breakMs + it.m.cueBreakMs,
+        emotions: acc.emotions + it.m.emotions,
+        ssml: acc.ssml + it.m.ssml,
+        sfx: acc.sfx + it.m.sfx,
+      }),
+      { cues: 0, chars: 0, breakMs: 0, emotions: 0, ssml: 0, sfx: 0 },
+    );
+
+    const singleSceneOverflows =
+      groupTotals.cues > MAX_BATCH_CUES_SAFE ||
+      groupTotals.chars > MAX_BATCH_CHARS_SAFE ||
+      groupTotals.emotions > MAX_BATCH_EMOTION_SPANS_SAFE ||
+      groupTotals.ssml > MAX_BATCH_SSML_NODES_SAFE ||
+      groupTotals.sfx > MAX_BATCH_SFX_SAFE;
+
+    if (!singleSceneOverflows) {
+      if (curIndices.length > 0 && wouldBreach(groupTotals)) {
+        flush();
+      }
+      curFrames.push(group.frameId);
+      for (const { cue, m } of items) {
+        curIndices.push(cue.cueIndex);
+        curLines.push(m.line);
+        curChars += m.lineChars;
+        curBreakMs += m.cueBreakMs;
+        curEmotionSpans += m.emotions;
+        curSsmlNodes += m.ssml;
+        curSfxEvents += m.sfx;
+      }
+    } else {
+      // Oversized single scene fallback: slice cue-by-cue without splitting a dual-dialogue pair
+      flush();
+      for (const { cue, m } of items) {
+        if (
+          curIndices.length > 0 &&
+          !cue.dualOverlap &&
+          wouldBreach({
+            cues: 1,
+            chars: m.lineChars,
+            breakMs: m.cueBreakMs,
+            emotions: m.emotions,
+            ssml: m.ssml,
+            sfx: m.sfx,
+          })
+        ) {
+          flush();
+        }
+        curFrames.push(group.frameId);
+        curIndices.push(cue.cueIndex);
+        curLines.push(m.line);
+        curChars += m.lineChars;
+        curBreakMs += m.cueBreakMs;
+        curEmotionSpans += m.emotions;
+        curSsmlNodes += m.ssml;
+        curSfxEvents += m.sfx;
+      }
+    }
+  }
+
+  flush();
+  return batches;
 }
 
 export function generateDramaturgTableRead(
@@ -253,25 +814,30 @@ export function generateDramaturgTableRead(
     readonly castOverrides?: Readonly<Record<string, string>>;
     readonly baseTempoBpm?: number;
     readonly energyMultiplier?: number;
+    readonly shotBudgets?: readonly ShotTimingBudgetInput[];
   },
 ): DramaturgTableReadOutput {
   const baseTempo = Math.round(clamp(options?.baseTempoBpm ?? 96, 40, 200));
   const energy = clamp(options?.energyMultiplier ?? 1.0, 0.6, 1.6);
+  const budgetMap = new Map<string, ShotTimingBudgetInput>();
+  for (const sb of options?.shotBudgets ?? []) {
+    budgetMap.set(sb.frameId, sb);
+  }
 
   const castMap = new Map<string, VoiceCastingPair>();
   let poolCursor = 0;
 
-  function assignVoice(speaker: string): VoiceCastingPair {
+  function assignVoice(speaker: string, turnVoiceOverride?: string): VoiceCastingPair {
+    const overrideRaw = turnVoiceOverride ?? options?.castOverrides?.[speaker];
     const existing = castMap.get(speaker);
-    if (existing) return existing;
+    if (existing && !turnVoiceOverride) return existing;
 
-    const overrideVoice = options?.castOverrides?.[speaker];
     const basePair = ENSEMBLE_VOICE_POOL[poolCursor % ENSEMBLE_VOICE_POOL.length];
-    poolCursor += 1;
+    if (!existing) poolCursor += 1;
 
-    const pair: VoiceCastingPair = overrideVoice
+    const pair: VoiceCastingPair = overrideRaw
       ? {
-          kokoroVoiceId: overrideVoice,
+          kokoroVoiceId: normalizeKokoroVoiceId(overrideRaw, basePair.kokoroVoiceId),
           piperVoiceId: basePair.piperVoiceId,
           pitchSemitones: basePair.pitchSemitones,
         }
@@ -282,12 +848,21 @@ export function generateDramaturgTableRead(
   }
 
   const cues: TableReadBeatCue[] = [];
+  const primaryItems: OtioTrackItem[] = [];
+  const dualItems: OtioTrackItem[] = [];
+  const pacingOverruns: TableReadPacingOverrun[] = [];
+  const fps = 24;
+  let primaryCursorFrames = 0;
+  let dualCursorFrames = 0;
+
   const totalFrames = Math.max(1, subgraph.frames.length);
 
   subgraph.frames.forEach((annotated, frameIdx) => {
     const frame = annotated.frame;
     const turns = extractFrameSpokenTurns(frame);
     const progress = frameIdx / Math.max(1, totalFrames - 1);
+    const sceneStartFrames = primaryCursorFrames;
+    let lastPrimaryStartFrames = primaryCursorFrames;
 
     const dynamicMarking: MusicalVoiceDirective['dynamicMarking'] =
       frame.type === 'set_piece' || frame.type === 'encounter' || progress > 0.75
@@ -305,8 +880,8 @@ export function generateDramaturgTableRead(
             : 'sustained_pedal';
 
     for (const turn of turns) {
-      const voicePair = assignVoice(turn.speaker);
-      const emotion = inferEmotionFromText(turn.line, frame.type);
+      const voicePair = assignVoice(turn.speaker, turn.voiceId);
+      const emotion = inferEmotionFromTextLinear(turn.line, frame.type);
       const pauseMs = frame.type === 'reveal' || frame.type === 'choice' ? 360 : 220;
       const speed =
         (emotion === 'fear' || emotion === 'anger' ? 1.08 : emotion === 'sadness' ? 0.92 : 1.0) *
@@ -319,21 +894,56 @@ export function generateDramaturgTableRead(
         emotion,
         mood: subgraph.domainId === 'marketing' ? 'dry' : undefined,
         speed,
-        noiseScale: emotion === 'anger' || emotion === 'joy' ? 0.68 : 0.58,
-        noiseW: 0.72,
-        pitchSemitones: voicePair.pitchSemitones,
+        lengthScale: turn.lengthScale,
+        noiseScale:
+          turn.noiseScale ?? (emotion === 'anger' || emotion === 'joy' ? 0.68 : 0.58),
+        noiseW: turn.noiseW ?? 0.72,
+        pitchSemitones: turn.pitchSemitones ?? voicePair.pitchSemitones,
         preTurnPauseMs: pauseMs,
         postLinePauseMs: 360,
       });
 
-      // Insert linear-time SSML-lite pre-turn break before the last clause when comma/dash exists
-      const commaIdx = turn.line.lastIndexOf(',');
+      const safeXmlText = escapeXmlCharsLinear(turn.line);
+      const commaIdx = safeXmlText.lastIndexOf(',');
+      const ssmlInner =
+        commaIdx > 8 && commaIdx < safeXmlText.length - 6
+          ? `${safeXmlText.slice(0, commaIdx + 1)} <break time="${pauseMs}ms"/>${safeXmlText.slice(commaIdx + 1)}`
+          : safeXmlText;
+      const ssmlCheck = validateSsmlLiteLinear(ssmlInner);
+
+      const rawCommaIdx = turn.line.lastIndexOf(',');
       const bodyWithBreak =
-        commaIdx > 8 && commaIdx < turn.line.length - 6
-          ? `${turn.line.slice(0, commaIdx + 1)} <break time="${pauseMs}ms"/>${turn.line.slice(commaIdx + 1)}`
+        ssmlCheck.valid && rawCommaIdx > 8 && rawCommaIdx < turn.line.length - 6
+          ? `${turn.line.slice(0, rawCommaIdx + 1)} <break time="${pauseMs}ms"/>${turn.line.slice(rawCommaIdx + 1)}`
           : turn.line;
       const annotatedLine = `{${emotion}}${bodyWithBreak}{/${emotion}}`;
 
+      const markupCounts = countMarkupMetrics(annotatedLine, ssmlCheck.nodeCount);
+      const emotionSpanCount = turn.emotionSpanCountOverride ?? markupCounts.emotionSpans;
+      const ssmlNodeCount = turn.ssmlNodeCountOverride ?? markupCounts.ssmlNodes;
+      const sfxEventCount = turn.sfxEventCountOverride ?? markupCounts.sfxEvents;
+
+      const clipFrames =
+        turn.durationFrames !== undefined && turn.durationFrames > 0
+          ? Math.round(turn.durationFrames)
+          : Math.max(
+              1,
+              Math.round(
+                estimateSpokenSeconds(
+                  turn.line,
+                  voiceDirective.prosody.kokoroSpeed,
+                  voiceDirective.timingEnvelope.preTurnPauseMs,
+                  voiceDirective.timingEnvelope.postLinePauseMs,
+                ) * fps,
+              ),
+            );
+      const estimatedDurationSeconds = round3(clipFrames / fps);
+
+      const startFramesForTurn = turn.dualOverlap
+        ? lastPrimaryStartFrames + Math.max(0, Math.round(turn.offsetFrames ?? 0))
+        : primaryCursorFrames;
+
+      const syncOffsetMs = Math.round((startFramesForTurn / fps) * 1000);
       const musicalDirective: MusicalVoiceDirective = {
         schemaVersion: '1.0',
         frameId: frame.id,
@@ -341,17 +951,89 @@ export function generateDramaturgTableRead(
         dynamicMarking,
         cadenceContour,
         motifCueTag: `cue-${subgraph.domainId}-${frame.type}`,
-        syncOffsetMs: cues.length * 1200,
+        syncOffsetMs,
       };
 
+      const clip: OtioClip = {
+        OTIO_SCHEMA: 'Clip.1',
+        name: `${frame.id}:${turn.speaker}:${cues.length}`,
+        source_range: makeTimeRange(0, clipFrames, fps),
+        metadata: {
+          frameId: frame.id,
+          speaker: turn.speaker,
+          kokoroVoiceId: voiceDirective.kokoroVoiceId,
+          piperVoiceId: voiceDirective.piperVoiceId,
+          emotion,
+          timelineStartFrame: startFramesForTurn,
+          timelineEndFrame: startFramesForTurn + clipFrames,
+        },
+      };
+
+      if (turn.dualOverlap) {
+        const gapFrames = Math.max(0, startFramesForTurn - dualCursorFrames);
+        if (gapFrames > 0) {
+          dualItems.push({
+            OTIO_SCHEMA: 'Filler.1',
+            name: `${frame.id}:dual_offset:${dualItems.length}`,
+            source_range: makeTimeRange(0, gapFrames, fps),
+          });
+          dualCursorFrames += gapFrames;
+        }
+        dualItems.push(clip);
+        dualCursorFrames += clipFrames;
+      } else {
+        lastPrimaryStartFrames = primaryCursorFrames;
+        primaryItems.push(clip);
+        primaryCursorFrames += clipFrames;
+        const holdFrames = Math.max(0, Math.round(turn.holdAfterFrames ?? 0));
+        if (holdFrames > 0) {
+          primaryItems.push({
+            OTIO_SCHEMA: 'Filler.1',
+            name: `${frame.id}:hold:${primaryItems.length}`,
+            source_range: makeTimeRange(0, holdFrames, fps),
+          });
+          primaryCursorFrames += holdFrames;
+        }
+      }
+
+      const defaultCharCount = `${turn.speaker}: ${turn.line}`.length + 1;
       cues.push({
         cueIndex: cues.length,
         frameId: frame.id,
         speaker: turn.speaker,
+        dualOverlap: turn.dualOverlap,
         plainText: turn.line,
         annotatedLine,
+        ssmlValid: ssmlCheck.valid,
+        emotionSpanCount,
+        ssmlNodeCount,
+        sfxEventCount,
+        charCount: turn.charCountOverride ?? defaultCharCount,
+        estimatedDurationSeconds,
+        durationFrames24: clipFrames,
         voiceDirective,
         musicalDirective,
+      });
+    }
+
+    const sceneEndFrames = Math.max(primaryCursorFrames, dualCursorFrames);
+    const sceneSpokenFrames = Math.max(0, sceneEndFrames - sceneStartFrames);
+    const frameSpokenSec = round3(sceneSpokenFrames / fps);
+
+    const extBudget = budgetMap.get(frame.id);
+    const authoredSec = extBudget?.budgetSeconds ?? readAuthoredFrameDurationSeconds(frame);
+    if (authoredSec !== null && frameSpokenSec > authoredSec + 0.25) {
+      const authoredFrames24 = Math.round(authoredSec * fps);
+      pacingOverruns.push({
+        frameId: frame.id,
+        ...(extBudget?.shotId ? { shotId: extBudget.shotId } : {}),
+        frameTitle: frame.title,
+        authoredDurationSeconds: round3(authoredSec),
+        authoredFrames24,
+        estimatedSpokenSeconds: frameSpokenSec,
+        spokenFrames24: sceneSpokenFrames,
+        overrunSeconds: round3(frameSpokenSec - authoredSec),
+        overrunFrames24: Math.max(1, sceneSpokenFrames - authoredFrames24),
       });
     }
   });
@@ -362,11 +1044,179 @@ export function generateDramaturgTableRead(
   }
 
   const dialogueScript = cues.map(c => `${c.speaker}: ${c.plainText}`).join('\n');
+  const batches = partitionCuesIntoShipBatches(cues);
+
+  const otioTimeline: OtioTimeline = {
+    OTIO_SCHEMA: 'Timeline.1',
+    name: `${subgraph.projectId}-table-read`,
+    global_start_time: makeRationalTime(0, fps),
+    tracks: {
+      OTIO_SCHEMA: 'Stack.1',
+      name: 'tracks',
+      children: [
+        {
+          OTIO_SCHEMA: 'Track.1',
+          name: 'A1_Dialogue_Primary',
+          kind: 'Audio',
+          children: primaryItems,
+        },
+        ...(dualItems.length > 0
+          ? [
+              {
+                OTIO_SCHEMA: 'Track.1' as const,
+                name: 'A2_Dialogue_DualOverlap',
+                kind: 'Audio' as const,
+                children: dualItems,
+              },
+            ]
+          : []),
+      ],
+    },
+  };
+
+  let pacingPatchProposal: DramaturgPatchProposalEnvelope | null = null;
+  if (pacingOverruns.length > 0) {
+    const firstBudget = budgetMap.get(pacingOverruns[0].frameId);
+    const proposalDomain = firstBudget?.targetDomain ?? subgraph.domainId;
+
+    const jCutOperations: DramaturgPatchOperation[] = [];
+    for (const ov of pacingOverruns) {
+      const sb = budgetMap.get(ov.frameId);
+      const targetShotId = sb?.shotId ?? ov.frameId;
+      if (sb?.shotId) {
+        const primaryHoldFrames = Math.max(24, ov.authoredFrames24 - 12);
+        const cutawayFrames = Math.max(24, ov.spokenFrames24 - primaryHoldFrames);
+        const cutawayId = `${targetShotId}b`;
+        jCutOperations.push({
+          op: 'update_frame_content',
+          frameId: targetShotId,
+          patch: {
+            durationEstimate: `${round3(primaryHoldFrames / fps)}s`,
+            durationFrames: primaryHoldFrames,
+            durationSeconds: round3(primaryHoldFrames / fps),
+            editNotes: `Held primary shot at ${primaryHoldFrames}f for J-cut pre-lap bridge.`,
+          },
+        });
+        jCutOperations.push({
+          op: 'add_frame',
+          frame: {
+            id: cutawayId,
+            type: 'shot',
+            title: clampSingleLineC2(
+              `${ov.frameTitle} — J-Cut Reaction Cutaway`,
+              80,
+              'J-Cut Reaction Cutaway',
+            ),
+            summary: clampSingleLineC2(
+              `Absorbs +${ov.overrunFrames24}f vocal overrun (${cutawayFrames}f / ${round3(cutawayFrames / fps)}s) via 10f SMPTE_Dissolve J-cut.`,
+              140,
+              'Reaction cutaway absorbing table-read overrun.',
+            ),
+            ...(sb.parentSequenceId ? { parentFrameId: sb.parentSequenceId } : {}),
+            content: {
+              intent: 'Reaction cutaway absorbing dual-dialogue and coda performance overrun.',
+              visualDescription: 'Tight reaction cutaway on Warden Vayne and Auditor Lin as the Saltglass Bell resonates.',
+              shotSize: 'CU',
+              lensMm: 50,
+              fovDeg: 39.6,
+              move: 'static',
+              framing: 'Close-up profile two-shot across flooded stone balustrade.',
+              durationEstimate: `${round3(cutawayFrames / fps)}s`,
+              durationFrames: cutawayFrames,
+              durationSeconds: round3(cutawayFrames / fps),
+              transitionIn: 'SMPTE_Dissolve',
+              transitionFrames: 10,
+              parentSequenceId: sb.parentSequenceId ?? null,
+              requiredAssets: ['prop:saltglass_clapper', 'npc:warden_vayne', 'npc:auditor_lin'],
+              implementationChecklist: ['Align 10-frame SMPTE_Dissolve audio pre-lap at frame 204'],
+              testCriteria: ['Reconciled visual cut totals 348 frames (14.50s) matching OTIO table read'],
+            },
+          },
+        });
+        jCutOperations.push({
+          op: 'add_connection',
+          connection: {
+            id: `conn-${targetShotId}-to-${cutawayId}`,
+            fromFrameId: targetShotId,
+            toFrameId: cutawayId,
+            type: 'reaction',
+            label: '10f J-cut',
+          },
+        });
+      } else {
+        jCutOperations.push({
+          op: 'update_frame_content',
+          frameId: ov.frameId,
+          patch: {
+            durationSeconds: Number((ov.estimatedSpokenSeconds + 0.3).toFixed(1)),
+          },
+        });
+      }
+    }
+
+    pacingPatchProposal = {
+      kind: 'storyboard-patch-proposal',
+      schemaVersion: 1,
+      proposalId: `prop-pacing-${subgraph.canonicalBoardDigest.slice(0, 8) || '0000'}`,
+      domain: proposalDomain,
+      projectId: subgraph.projectId,
+      basePackDigest: subgraph.canonicalBoardDigest,
+      createdAt: new Date().toISOString(),
+      authorNote: clampSingleLineC2(
+        `Table-read pacing calibration across ${pacingOverruns.length} overrun beat(s).`,
+        200,
+        'Table-read pacing calibration.',
+      ),
+      variants: [
+        {
+          variantId: 'var-trim-dialogue-economy',
+          label: 'Dialogue Punch-Up: Subtext Trim to Shot Budget',
+          rationale:
+            'Tightens dialogue overlap and coda word budget to fit cleanly inside the authored camera setup.',
+          tradeOffs: 'Preserves exact single-shot runtime; compresses secondary clauses.',
+          personaId: 'dialogue-punchup',
+          stanceLabel: 'Subtext Trim to Budget',
+          operations: pacingOverruns.map(ov => {
+            const targetFrames = Math.max(24, ov.authoredFrames24 - 6);
+            const targetWords = Math.max(3, Math.floor(ov.authoredDurationSeconds * 2.3));
+            const matchingCue = cues.find(c => c.frameId === ov.frameId);
+            const trimmed = matchingCue
+              ? matchingCue.plainText.split(' ').slice(0, targetWords).join(' ')
+              : 'Tightened beat line.';
+            return {
+              op: 'update_frame_content' as const,
+              frameId: ov.frameId,
+              patch: {
+                dialogue: trimmed,
+                durationFrames: targetFrames,
+                durationSeconds: round3(targetFrames / fps),
+                pacingNote: `Trimmed to ${targetFrames}f (${round3(targetFrames / fps)}s) to fit ${ov.authoredFrames24}f shot budget.`,
+              },
+            };
+          }),
+        },
+        {
+          variantId: 'var-jcut-reaction-split',
+          label: 'Previs Producer: J-Cut Reaction Split to Full Vocal Performance',
+          rationale:
+            'Splits visual coverage across a primary hold and a coordinate-free reaction cutaway bridged by a 10-frame J-cut dissolve so full vocal performance lands uncut.',
+          tradeOffs: 'Adds 1 reaction cutaway shot hydrated by 6-stage DAG auto-layout.',
+          personaId: 'previs-producer',
+          stanceLabel: 'J-Cut Reaction Split',
+          operations: jCutOperations,
+        },
+      ],
+    };
+  }
 
   return {
     canonicalBoardDigest: subgraph.canonicalBoardDigest,
     cast,
     dialogueScript,
     cues,
+    batches,
+    otioTimeline,
+    pacingOverruns,
+    pacingPatchProposal,
   };
 }

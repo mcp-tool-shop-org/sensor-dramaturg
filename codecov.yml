@@ -1,0 +1,32 @@
+# Blocking Codecov coverage gates aligned with Vitest V8 thresholds
+# (>=80% branches / >=90% statements across src/**/*.ts). Unified LCOV
+# denominator includes partial-branch lines; ignore paths mirror vitest.config.ts.
+coverage:
+  precision: 2
+  round: down
+  range: "80...100"
+  status:
+    project:
+      default:
+        target: 85%
+        threshold: 1%
+        informational: false
+    patch:
+      default:
+        target: 90%
+        threshold: 2%
+        informational: false
+
+ignore:
+  - "dogfood/**"
+  - "site/**"
+  - "scripts/**"
+  - "src/**/*.test.ts"
+  - "src/cli.ts"
+  - "src/index.ts"
+  - "src/contracts/**"
+
+comment:
+  layout: "condensed_header, condensed_files, condensed_footer"
+  hide_project_coverage: false
+  require_changes: false

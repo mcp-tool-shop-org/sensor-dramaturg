@@ -36,8 +36,10 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install dependencies & audit
+        run: |
+          npm ci
+          npm audit --audit-level=high
 
       - name: Typecheck, Build, Version Sync & Coverage
         run: npm run verify
@@ -46,3 +48,50 @@ jobs:
         run: |
           node dist/cli.js --version
           node dist/cli.js --help
+
+      - name: Verify Astro landing page & Starlight handbook build
+        if: matrix.node == 24
+        working-directory: site
+        run: |
+          npm ci
+          npm audit --audit-level=high
+          npm run build
+
+      - name: Save coverage artifact for Codecov
+        if: matrix.node == 22
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: codecov-coverage
+          path: coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+
+  codecov:
+    name: Codecov OIDC Upload
+    needs: verify
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: codecov-coverage
+          path: coverage
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          version: v11.3.1
+          use_oidc: true
+          fail_ci_if_error: false
+          disable_search: true
+          files: ./coverage/lcov.info

@@ -1,6 +1,6 @@
 {
   "name": "@mcptoolshop/sensor-dramaturg",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "mcpName": "io.github.mcp-tool-shop-org/sensor-dramaturg",
   "description": "Evidence-grounded creative dramaturg MCP sidekick for Storyboard OS across RPG, Marketing, Cinematic, and Screenplay verticals.",
   "type": "module",
@@ -16,12 +16,12 @@
     "sensor-dramaturg": "dist/cli.js"
   },
   "files": [
-    "dist/**/*.js",
-    "dist/**/*.d.ts",
+    "dist",
     "server.json",
     "README.md",
     "CHANGELOG.md",
     "SECURITY.md",
+    "SUPPORT.md",
     "LICENSE"
   ],
   "scripts": {
@@ -30,7 +30,9 @@
     "start": "node dist/cli.js",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "dogfood:saltglass": "vitest run dogfood/saltglass/saltglass.dogfood.test.ts",
     "check:version-sync": "node scripts/check-version-sync.mjs",
+    "sbom": "cyclonedx-npm --ignore-npm-errors --omit dev --output-format JSON --output-file sensor-dramaturg.cdx.json",
     "verify": "npm run typecheck && npm run build && npm run check:version-sync && npm run test:coverage",
     "prepublishOnly": "npm run build && npm run check:version-sync"
   },
@@ -58,16 +60,19 @@
   },
   "homepage": "https://github.com/mcp-tool-shop-org/sensor-dramaturg#readme",
   "dependencies": {
+    "@mcptoolshop/colab-compute": "^0.2.0",
+    "@mcptoolshop/voice-soundboard-core": "^1.3.0",
     "@modelcontextprotocol/sdk": "^1.32.1",
-    "@storyboard-os/cinematic-domain": "^1.7.0",
-    "@storyboard-os/core": "^1.7.0",
-    "@storyboard-os/marketing-domain": "^1.7.0",
-    "@storyboard-os/rpg-domain": "^1.7.0",
-    "@storyboard-os/screenplay-domain": "^1.7.0",
+    "@storyboard-os/cinematic-domain": "^1.8.0",
+    "@storyboard-os/core": "^1.8.0",
+    "@storyboard-os/marketing-domain": "^1.8.0",
+    "@storyboard-os/rpg-domain": "^1.8.0",
+    "@storyboard-os/screenplay-domain": "^1.8.0",
     "ollama": "^0.6.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cyclonedx/cyclonedx-npm": "^7.0.1",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "fast-check": "^4.11.0",

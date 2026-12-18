@@ -1,0 +1,31 @@
+{
+  "scenario": "Project Saltglass (The Saltglass Bell)",
+  "entityCount": 84,
+  "merkleRootSha256": "b718f94088687c2503cd9de131848dab0780abdabbca9f4679c9af9a75947d2f",
+  "artifacts": [
+    {
+      "posixPath": "canon/saltglass-canon.v1.json",
+      "contentSha256": "f3b5d1b72f122adc78e35eaca6e3a46a5d3573fbdc35d77e557f5fc7ebef1d1c"
+    },
+    {
+      "posixPath": "saltglass-launch.storyboard.json",
+      "contentSha256": "fa5b9df461771a088bd08a46c522e4838c8a59409ae95a6f2ea4e7d3816f477d"
+    },
+    {
+      "posixPath": "saltglass-pilot.storyboard.json",
+      "contentSha256": "5cd76e549c750e485b237f68d6003c6a3bfcf09e5a09f7b9f22c2584bc8d9a44"
+    },
+    {
+      "posixPath": "saltglass-rpg.storyboard.json",
+      "contentSha256": "185b0c9b3dfae0219cbb1ae45f9a6d1fb91bf6fb063e4f0f31acafa6b29cd238"
+    },
+    {
+      "posixPath": "saltglass-trailer.storyboard.json",
+      "contentSha256": "4558ea5e864766cadf27fb787c82e218b3e2b7a50bf73acc0a0793e98974bfe0"
+    },
+    {
+      "posixPath": "saltglass-world.wfproject.json",
+      "contentSha256": "ee1aa3061f5e4bb9488662f7253f1310f88c57add4eff843bc01df696bf5c961"
+    }
+  ]
+}

@@ -1,0 +1,436 @@
+{
+  "kind": "storyboard-project-pack",
+  "schemaVersion": 1,
+  "domain": "marketing",
+  "exportedAt": "2026-12-17T00:00:00.000Z",
+  "project": {
+    "id": "saltglass-launch",
+    "title": "The Saltglass Bell — Launch Campaign",
+    "description": "10-frame campaign board containing a seeded 3-node Tarjan SCC cycle and unbacked physics claim.",
+    "createdAt": "2026-12-17T00:00:00.000Z",
+    "updatedAt": "2026-12-17T00:00:00.000Z",
+    "sourceTemplateId": "product_launch",
+    "storyboard": {
+      "id": "sb-saltglass-launch",
+      "title": "Saltglass Reveal Campaign",
+      "schemaVersion": 1,
+      "frames": [
+        {
+          "id": "mkt_audience_01",
+          "type": "audience",
+          "title": "Narrative CRPG Cohort",
+          "summary": "Choice-driven dark fantasy players valuing consequence.",
+          "position": {
+            "x": 64,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "nda_confidential",
+            "objective": "Segment high-intent narrative RPG buyers.",
+            "audienceSegment": "Systems-heavy CRPG & dark fantasy players",
+            "customerStateBefore": [
+              "VIP_CRM_SEG_9942 cohort lead list (contact: launch-vip@mirewatch.example) with embargoed $39.99 deluxe launch pricing."
+            ],
+            "customerStateAfter": [
+              "Aware of irreversible civic-tithe mechanics"
+            ],
+            "implementationChecklist": [
+              "Scrub CRM segment tags prior to external syndicate"
+            ],
+            "testCriteria": [
+              "Zero PII in public press kit"
+            ]
+          }
+        },
+        {
+          "id": "mkt_hook_02",
+          "type": "touchpoint",
+          "title": " playable Prolog Demo Slice",
+          "summary": "Steam Next Fest Mirewatch quay vertical slice.",
+          "position": {
+            "x": 440,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "objective": "Drive hands-on prologue completions.",
+            "channel": "Steam Demo Page",
+            "customerStateBefore": [
+              "Curious browser"
+            ],
+            "customerStateAfter": [
+              "Completed harbour toll dilemma"
+            ],
+            "requiredAssets": [
+              "build:saltglass_prologue_demo"
+            ],
+            "implementationChecklist": [
+              "Publish deterministic demo build"
+            ],
+            "testCriteria": [
+              "Demo median completion >= 62%"
+            ]
+          }
+        },
+        {
+          "id": "mkt_msg_03",
+          "type": "message",
+          "title": "Belfry Physics Headline Claim",
+          "summary": "Unbacked 120 FPS Kraken fluid physics superlative citing Saltglass Bell showcase.",
+          "position": {
+            "x": 816,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "objective": "Tout water simulation spectacle.",
+            "channel": "Storefront Hero Banner",
+            "coreMessage": "Experience 120 FPS real-time Kraken fluid physics inside every storm surge.",
+            "messageClaim": "120 FPS real-time Kraken fluid physics",
+            "claimId": "kraken_fluid_120fps",
+            "requiresProof": true,
+            "governedByCanon": [
+              "CANON-MN-03"
+            ],
+            "referencedNdaNodeId": "cin:cin_vfx_05:vfx_0",
+            "proofPoints": [],
+            "implementationChecklist": [
+              "Attach verified frame-time benchmark lock"
+            ],
+            "testCriteria": [
+              "MarketIR SHA-256 lock present"
+            ]
+          }
+        },
+        {
+          "id": "mkt_proof_04",
+          "type": "asset",
+          "title": "Zero-Egress Architecture Brief",
+          "summary": "Verified offline browser toolset & deterministic save proof.",
+          "position": {
+            "x": 816,
+            "y": 256
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "objective": "Substantiate local-first reliability.",
+            "coreMessage": "Verified zero-egress offline deterministic state engine.",
+            "messageClaim": "Verified zero-egress deterministic runtime",
+            "claimId": "zero_egress_offline_craft",
+            "evidenceLockSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "proofPoints": [
+              "CSP connect-src none audit",
+              "Deterministic replay hash"
+            ],
+            "requiredAssets": [
+              "doc:architecture_whitepaper"
+            ],
+            "implementationChecklist": [
+              "Pin MarketIR benchmark digest"
+            ],
+            "testCriteria": [
+              "Digest matches CI artifact"
+            ]
+          }
+        },
+        {
+          "id": "mkt_approval_05",
+          "type": "approval",
+          "title": "Legal & Brand Sign-Off Gate",
+          "summary": "Pre-launch claims & rating compliance check.",
+          "position": {
+            "x": 1192,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "objective": "Verify all public claims carry MarketIR locks.",
+            "approvalRequirements": [
+              "Legal claim substantiation sign-off",
+              "ESRB content descriptor check"
+            ],
+            "launchDependencies": [
+              "mkt_msg_03",
+              "mkt_proof_04"
+            ],
+            "implementationChecklist": [
+              "Clear unbacked physics superlative"
+            ],
+            "testCriteria": [
+              "0 unapproved blockers"
+            ]
+          }
+        },
+        {
+          "id": "mkt_launch_06",
+          "type": "launch_event",
+          "title": "Reveal Trailer & Storefront Go-Live",
+          "summary": "Simultaneous trailer premiere and wishlist page activation.",
+          "position": {
+            "x": 1568,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "objective": "Open public wishlists with playable prologue.",
+            "channel": "Steam + YouTube Premiere",
+            "launchDependencies": [
+              "mkt_approval_05"
+            ],
+            "requiredAssets": [
+              "video:saltglass_reveal_trailer"
+            ],
+            "implementationChecklist": [
+              "Verify trailer avoids Act 3 spoilers"
+            ],
+            "testCriteria": [
+              "Storefront returns HTTP 200"
+            ]
+          }
+        },
+        {
+          "id": "mkt_channel_07",
+          "type": "touchpoint",
+          "title": "Creator Design Breakdown",
+          "summary": "Systems deep-dive showing branching harbor consequences.",
+          "position": {
+            "x": 1944,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "objective": "Earn long-form RPG design coverage.",
+            "channel": "Developer Diary",
+            "requiredAssets": [
+              "deck:quest_topology_slides"
+            ],
+            "implementationChecklist": [
+              "Publish spoiler-free Act 1 flowchart"
+            ],
+            "testCriteria": [
+              "Zero spoiler_author_only nodes shown"
+            ]
+          }
+        },
+        {
+          "id": "mkt_measure_08",
+          "type": "approval",
+          "title": "Telemetry & Cohort Attribution Audit",
+          "summary": "Pre-launch dependency gate wired into cyclic feedback loop.",
+          "position": {
+            "x": 1944,
+            "y": 256
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "objective": "Measure demo-to-wishlist cohort conversion.",
+            "approvalRequirements": [
+              "Analytics schema sign-off"
+            ],
+            "metrics": [
+              "demo_completion_rate",
+              "wishlist_velocity_7d"
+            ],
+            "measurementEvents": [
+              {
+                "id": "evt_wishlist_add",
+                "name": "Wishlist Added",
+                "source": "steamworks"
+              }
+            ],
+            "implementationChecklist": [
+              "Break cyclic dependency back to mkt_approval_05"
+            ],
+            "testCriteria": [
+              "DAG topological sort has 0 pre-launch SCC cycles"
+            ]
+          }
+        },
+        {
+          "id": "mkt_retarget_09",
+          "type": "conversion",
+          "title": "Wishlist-to-Demo Activation",
+          "summary": "Single-CTA prompt converting trailer viewers to prologue players.",
+          "position": {
+            "x": 2320,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "objective": "Convert trailer traffic into demo installs.",
+            "channel": "Steam Store Widget",
+            "conversionGoal": "Install playable Mirewatch prologue",
+            "conversionEvent": {
+              "id": "conv_demo_install",
+              "name": "Prologue Demo Install"
+            },
+            "requiredAssets": [
+              "ui:steam_cta_banner"
+            ],
+            "implementationChecklist": [
+              "Verify single primary CTA"
+            ],
+            "testCriteria": [
+              "CTR >= 8.5%"
+            ]
+          }
+        },
+        {
+          "id": "mkt_postmortem_10",
+          "type": "follow_up",
+          "title": "Week-1 Patch & Community Digest",
+          "summary": "Post-launch balance notes and playerward choice telemetry.",
+          "position": {
+            "x": 2696,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "objective": "Publish aggregate community ward-sacrifice split.",
+            "channel": "Steam Community Announcements",
+            "metrics": [
+              "ward_sacrifice_ratio"
+            ],
+            "requiredAssets": [
+              "infographic:community_choices"
+            ],
+            "implementationChecklist": [
+              "Compile week-1 choice breakdown"
+            ],
+            "testCriteria": [
+              "Published 7 days post-launch"
+            ]
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "mkt_c01",
+          "fromFrameId": "mkt_audience_01",
+          "toFrameId": "mkt_hook_02",
+          "type": "sequence"
+        },
+        {
+          "id": "mkt_c02",
+          "fromFrameId": "mkt_audience_01",
+          "toFrameId": "mkt_msg_03",
+          "type": "sequence"
+        },
+        {
+          "id": "mkt_c03",
+          "fromFrameId": "mkt_hook_02",
+          "toFrameId": "mkt_proof_04",
+          "type": "sequence"
+        },
+        {
+          "id": "mkt_c04",
+          "fromFrameId": "mkt_msg_03",
+          "toFrameId": "mkt_approval_05",
+          "type": "approval"
+        },
+        {
+          "id": "mkt_c05",
+          "fromFrameId": "mkt_proof_04",
+          "toFrameId": "mkt_approval_05",
+          "type": "approval"
+        },
+        {
+          "id": "mkt_c06",
+          "fromFrameId": "mkt_approval_05",
+          "toFrameId": "mkt_launch_06",
+          "type": "dependency"
+        },
+        {
+          "id": "mkt_c07",
+          "fromFrameId": "mkt_launch_06",
+          "toFrameId": "mkt_channel_07",
+          "type": "sequence"
+        },
+        {
+          "id": "mkt_c08",
+          "fromFrameId": "mkt_launch_06",
+          "toFrameId": "mkt_measure_08",
+          "type": "dependency"
+        },
+        {
+          "id": "mkt_c09",
+          "fromFrameId": "mkt_measure_08",
+          "toFrameId": "mkt_approval_05",
+          "type": "dependency",
+          "label": "seeded SCC loop"
+        },
+        {
+          "id": "mkt_c10",
+          "fromFrameId": "mkt_channel_07",
+          "toFrameId": "mkt_retarget_09",
+          "type": "sequence"
+        },
+        {
+          "id": "mkt_c11",
+          "fromFrameId": "mkt_measure_08",
+          "toFrameId": "mkt_retarget_09",
+          "type": "sequence"
+        },
+        {
+          "id": "mkt_c12",
+          "fromFrameId": "mkt_retarget_09",
+          "toFrameId": "mkt_postmortem_10",
+          "type": "sequence"
+        }
+      ]
+    },
+    "progress": {
+      "frames": {}
+    }
+  }
+}

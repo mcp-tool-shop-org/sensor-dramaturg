@@ -1,0 +1,660 @@
+{
+  "kind": "storyboard-project-pack",
+  "schemaVersion": 1,
+  "domain": "rpg",
+  "exportedAt": "2026-12-17T00:00:00.000Z",
+  "project": {
+    "id": "saltglass-rpg",
+    "title": "The Saltglass Bell — RPG Quest Pack",
+    "description": "Mirewatch Harbor quest topology for Project Saltglass.",
+    "createdAt": "2026-12-17T00:00:00.000Z",
+    "updatedAt": "2026-12-17T00:00:00.000Z",
+    "sourceTemplateId": "quest_branch",
+    "storyboard": {
+      "id": "sb-saltglass-rpg",
+      "title": "The Saltglass Bell (RPG)",
+      "schemaVersion": 1,
+      "frames": [
+        {
+          "id": "rpg_hook_01",
+          "type": "hook",
+          "title": "Mirewatch Quay Arrival",
+          "summary": "Harbor magistrate collects silver docking levy beneath storm warnings.",
+          "position": {
+            "x": 64,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [
+            {
+              "id": "ann-rpg-01",
+              "type": "designer_note",
+              "text": "Opening playable dock beat."
+            }
+          ],
+          "content": {
+            "visibility_tier": "public_safe",
+            "zoneId": "mirewatch_docks",
+            "designerNotes": "Establishes civic toll economy at Mirewatch quay.",
+            "playerVisibleText": "Pay harbor silver levy to enter Mirewatch ward.",
+            "stakes": "Dock access before gale surge.",
+            "stateChanges": [
+              "flag:harbor_toll_paid=true"
+            ],
+            "involvedCharacters": [
+              "warden_vayne"
+            ],
+            "requiredAssets": [
+              "env:mirewatch_quay"
+            ],
+            "implementationChecklist": [
+              "Bind toll trigger at pier"
+            ],
+            "testCriteria": [
+              "flag:harbor_toll_paid flips true"
+            ]
+          }
+        },
+        {
+          "id": "rpg_setup_02",
+          "type": "scene",
+          "title": "Tide-Gauge Warning",
+          "summary": "Auditor Lin charts rising sea pressure against lower sluice bulkheads.",
+          "position": {
+            "x": 440,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "zoneId": "mirewatch_docks",
+            "designerNotes": "Plants surge clock pressure.",
+            "playerVisibleText": "Sea pressure climbs past red brass markers.",
+            "stakes": "Lower ward inundation risk.",
+            "entryConditions": [
+              "flag:harbor_toll_paid=true"
+            ],
+            "stateChanges": [
+              "flag:storm_surge_rising=true"
+            ],
+            "involvedCharacters": [
+              "auditor_lin"
+            ],
+            "requiredAssets": [
+              "prop:brass_gauge"
+            ],
+            "implementationChecklist": [
+              "Trigger storm ambience tier 1"
+            ],
+            "testCriteria": [
+              "flag:storm_surge_rising active"
+            ]
+          }
+        },
+        {
+          "id": "rpg_choice_03",
+          "type": "choice",
+          "title": "Sluice Ledger Crossroads",
+          "summary": "Choose archive audit, smuggler bribe, or culvert breach.",
+          "position": {
+            "x": 816,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "internal_production",
+            "zoneId": "smuggler_sluice",
+            "designerNotes": "Three-way mid-quest causal fork.",
+            "stakes": "Determines prelate exposure or warden debt.",
+            "entryConditions": [
+              "flag:storm_surge_rising=true"
+            ],
+            "stateChanges": [
+              "flag:sluice_fork_committed=true"
+            ],
+            "materializeStateAnchors": false,
+            "possibleOutcomes": [
+              "Audit ledger seal",
+              "Bribe Warden Vayne",
+              "Fight Brine Revenant"
+            ],
+            "requiredAssets": [
+              "ui:choice_overlay"
+            ],
+            "implementationChecklist": [
+              "Expose three distinct state paths"
+            ],
+            "testCriteria": [
+              "All three outgoing branches reachable"
+            ]
+          }
+        },
+        {
+          "id": "rpg_reveal_04",
+          "type": "reveal",
+          "title": "Counterfeit Wax Charter",
+          "summary": "Archive charter reveals altered civic flood-tithe records.",
+          "position": {
+            "x": 1192,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "internal_production",
+            "zoneId": "smuggler_sluice",
+            "designerNotes": "Midpoint archive discovery.",
+            "authorOnlyNotes": [
+              "Abbess Morwen Saltglass Bell confrontation in the Flooded Belfry. SPOILER_EMBARGO_ACT3: Abbess Morwen forged the Tide-Ledger prior to the Saltglass Bell confrontation in the Flooded Belfry."
+            ],
+            "stakes": "Shatters abbey legitimacy.",
+            "entryConditions": [
+              "flag:storm_surge_rising=true"
+            ],
+            "stateChanges": [
+              "flag:tide_ledger_exposed=true"
+            ],
+            "involvedCharacters": [
+              "auditor_lin"
+            ],
+            "requiredAssets": [
+              "wf:item:tide_ledger"
+            ],
+            "implementationChecklist": [
+              "Gate charter inspect prompt"
+            ],
+            "testCriteria": [
+              "flag:tide_ledger_exposed recorded"
+            ]
+          }
+        },
+        {
+          "id": "rpg_npc_04b",
+          "type": "npc_beat",
+          "title": "Warden Backroom Bargain",
+          "summary": "Warden Vayne offers contraband culvert passage for harbor silence.",
+          "position": {
+            "x": 1192,
+            "y": 256
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "internal_production",
+            "zoneId": "smuggler_sluice",
+            "designerNotes": "Optional companion trust shift.",
+            "playerVisibleText": "Vayne slides rusted sluice keys across wet oak.",
+            "stakes": "Trading civic accountability for speed.",
+            "stateChanges": [
+              "flag:vayne_bribed=true"
+            ],
+            "involvedCharacters": [
+              "warden_vayne"
+            ],
+            "requiredAssets": [
+              "npc:warden_vayne"
+            ],
+            "implementationChecklist": [
+              "Update companion rapport meter"
+            ],
+            "testCriteria": [
+              "flag:vayne_bribed set"
+            ]
+          }
+        },
+        {
+          "id": "rpg_enc_04c",
+          "type": "encounter",
+          "title": "Culvert Revenant Ambush",
+          "summary": "Brine Revenant rises from drowned grate beneath culvert lanterns.",
+          "position": {
+            "x": 1192,
+            "y": 448
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "zoneId": "smuggler_sluice",
+            "designerNotes": "Tactical hazard skirmish.",
+            "stakes": "Party attrition prior to ascent.",
+            "involvedCharacters": [
+              "brine_revenant"
+            ],
+            "requiredAssets": [
+              "npc:brine_revenant"
+            ],
+            "combatSpec": {
+              "anticipation": "Lantern oil ripples across dark grate",
+              "hit": "Kelp-bound halberd sweep",
+              "followThrough": "Salt spray stagger",
+              "recovery": "2-beat vulnerable posture",
+              "ability": {
+                "id": "res://abilities/brine_cleave.tres",
+                "ap": 2
+              }
+            },
+            "implementationChecklist": [
+              "Spawn Brine Revenant patrol"
+            ],
+            "testCriteria": [
+              "Combat encounter resolves cleanly"
+            ]
+          }
+        },
+        {
+          "id": "rpg_consequence_06",
+          "type": "consequence",
+          "title": "Tribunal Verdict Sentence",
+          "summary": "Abbess Morwen tribunal execution before the Saltglass Bell confrontation in the Flooded Belfry.",
+          "position": {
+            "x": 1568,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "internal_production",
+            "zoneId": "smuggler_sluice",
+            "designerNotes": "SEEDED DEFECT: executes Abbess Morwen and omits flag:sluice_unlocked=true prior to the Saltglass Bell confrontation in the Flooded Belfry.",
+            "stakes": "Irreversible prelate execution.",
+            "stateChanges": [
+              "flag:morwen_executed=true"
+            ],
+            "adaptsBeats": [
+              "scr:scr_scene_12",
+              "cin:cin_shot_04"
+            ],
+            "governedByCanon": [
+              "CANON-THESIS-01",
+              "CANON-MN-01",
+              "CANON-MN-02"
+            ],
+            "requiredAssets": [
+              "env:tribunal_steps"
+            ],
+            "implementationChecklist": [
+              "Commit tribunal state flags"
+            ],
+            "testCriteria": [
+              "Verify downstream belfry gate"
+            ]
+          }
+        },
+        {
+          "id": "rpg_quest_07",
+          "type": "scene",
+          "title": "Causeway Storm Ascent",
+          "summary": "Gale waves batter upper abbey steps as citizens evacuate docks.",
+          "position": {
+            "x": 1944,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "zoneId": "smuggler_sluice",
+            "designerNotes": "Transition climb toward abbey heights.",
+            "stakes": "Evacuation timer ticks down.",
+            "requiredAssets": [
+              "env:abbey_causeway"
+            ],
+            "implementationChecklist": [
+              "Enable rain particle sheet"
+            ],
+            "testCriteria": [
+              "Causeway checkpoint reached"
+            ]
+          }
+        },
+        {
+          "id": "rpg_npc_08",
+          "type": "npc_beat",
+          "title": "Auditor Reckoning",
+          "summary": "Auditor Lin tallies evacuation rations at upper cloister arch.",
+          "position": {
+            "x": 2320,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "internal_production",
+            "zoneId": "smuggler_sluice",
+            "designerNotes": "Quiet moral breath beat.",
+            "involvedCharacters": [
+              "auditor_lin"
+            ],
+            "requiredAssets": [
+              "npc:auditor_lin"
+            ],
+            "implementationChecklist": [
+              "Play Lin ledger bark"
+            ],
+            "testCriteria": [
+              "Dialogue bark fires once"
+            ]
+          }
+        },
+        {
+          "id": "rpg_choice_09",
+          "type": "choice",
+          "title": "Carillon Sacrifice Fork",
+          "summary": "Decide which harbor district bears surge diversion cost.",
+          "position": {
+            "x": 2696,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "internal_production",
+            "zoneId": "smuggler_sluice",
+            "designerNotes": "Late-act civic tithe decision.",
+            "stakes": "Lower harbor docks versus abbey granary.",
+            "stateChanges": [
+              "flag:tithe_choice_made=true"
+            ],
+            "materializeStateAnchors": false,
+            "possibleOutcomes": [
+              "Divert surge across lower quay",
+              "Hold surge against cloister wall"
+            ],
+            "requiredAssets": [
+              "ui:tithe_choice"
+            ],
+            "implementationChecklist": [
+              "Record district sacrifice flag"
+            ],
+            "testCriteria": [
+              "Choice mutates district outcome"
+            ]
+          }
+        },
+        {
+          "id": "rpg_consequence_10",
+          "type": "consequence",
+          "title": "Lower Quay Submersion",
+          "summary": "Diverted tide floods merchant warehouses to spare upper tenements.",
+          "position": {
+            "x": 3072,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "zoneId": "mirewatch_docks",
+            "hasTransitionGate": true,
+            "designerNotes": "Permanent harbor geography cost.",
+            "stakes": "Merchant guild loses drydock stores.",
+            "stateChanges": [
+              "flag:harbor_ward_flooded=true"
+            ],
+            "governedByCanon": [
+              "CANON-THESIS-01"
+            ],
+            "requiredAssets": [
+              "env:flooded_quay"
+            ],
+            "implementationChecklist": [
+              "Swap dock water plane height"
+            ],
+            "testCriteria": [
+              "flag:harbor_ward_flooded persisted"
+            ]
+          }
+        },
+        {
+          "id": "rpg_enc_11",
+          "type": "encounter",
+          "title": "Cloister Surge Holdout",
+          "summary": "Hold stone rampart while evacuation skiffs clear outer breakwater.",
+          "position": {
+            "x": 3072,
+            "y": 256
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "zoneId": "smuggler_sluice",
+            "designerNotes": "Timed survival wave.",
+            "stakes": "Protect civilian skiffs.",
+            "requiredAssets": [
+              "env:cloister_rampart"
+            ],
+            "combatSpec": {
+              "anticipation": "Foam crests stone parapet",
+              "hit": "Grapnel shockwave",
+              "followThrough": "Footing slip check",
+              "recovery": "1-beat brace window"
+            },
+            "implementationChecklist": [
+              "Run 3-turn holdout timer"
+            ],
+            "testCriteria": [
+              "Skiff counter reaches 3"
+            ]
+          }
+        },
+        {
+          "id": "rpg_climax_12",
+          "type": "consequence",
+          "title": "Resonant Carillon Strike",
+          "summary": "Striking bronze glass parts storm wall at permanent acoustic toll.",
+          "position": {
+            "x": 3448,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "internal_production",
+            "zoneId": "smuggler_sluice",
+            "hasTransitionGate": true,
+            "designerNotes": "Climax state mutation.",
+            "stakes": "Storm parts; striker suffers permanent hearing loss.",
+            "stateChanges": [
+              "flag:bell_tolled=true"
+            ],
+            "governedByCanon": [
+              "CANON-THESIS-01"
+            ],
+            "requiredAssets": [
+              "wf:item:saltglass_clapper"
+            ],
+            "implementationChecklist": [
+              "Fire acoustic shockwave cue"
+            ],
+            "testCriteria": [
+              "flag:bell_tolled set"
+            ]
+          }
+        },
+        {
+          "id": "rpg_epilogue_13",
+          "type": "scene",
+          "title": "Low-Tide Reckoning",
+          "summary": "Dawn recedes across salted cobbles revealing altered harbor charter.",
+          "position": {
+            "x": 3824,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "visibility_tier": "public_safe",
+            "zoneId": "mirewatch_docks",
+            "hasTransitionGate": true,
+            "designerNotes": "playable aftermath epilogue.",
+            "stakes": "Survivors rebuild under new civic compact.",
+            "entryConditions": [
+              "flag:bell_tolled=true"
+            ],
+            "requiredAssets": [
+              "env:dawn_harbor"
+            ],
+            "implementationChecklist": [
+              "Render epilogue world state"
+            ],
+            "testCriteria": [
+              "Epilogue reflects sacrificed ward"
+            ]
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "rpg_c01",
+          "fromFrameId": "rpg_hook_01",
+          "toFrameId": "rpg_setup_02",
+          "type": "sequence"
+        },
+        {
+          "id": "rpg_c02",
+          "fromFrameId": "rpg_setup_02",
+          "toFrameId": "rpg_choice_03",
+          "type": "sequence"
+        },
+        {
+          "id": "rpg_c03",
+          "fromFrameId": "rpg_choice_03",
+          "toFrameId": "rpg_reveal_04",
+          "type": "choice",
+          "label": "audit archive"
+        },
+        {
+          "id": "rpg_c04",
+          "fromFrameId": "rpg_choice_03",
+          "toFrameId": "rpg_npc_04b",
+          "type": "choice",
+          "label": "bribe warden"
+        },
+        {
+          "id": "rpg_c05",
+          "fromFrameId": "rpg_choice_03",
+          "toFrameId": "rpg_enc_04c",
+          "type": "choice",
+          "label": "force culvert"
+        },
+        {
+          "id": "rpg_c06",
+          "fromFrameId": "rpg_reveal_04",
+          "toFrameId": "rpg_consequence_06",
+          "type": "consequence"
+        },
+        {
+          "id": "rpg_c07",
+          "fromFrameId": "rpg_npc_04b",
+          "toFrameId": "rpg_consequence_06",
+          "type": "consequence"
+        },
+        {
+          "id": "rpg_c08",
+          "fromFrameId": "rpg_enc_04c",
+          "toFrameId": "rpg_consequence_06",
+          "type": "consequence"
+        },
+        {
+          "id": "rpg_c09",
+          "fromFrameId": "rpg_consequence_06",
+          "toFrameId": "rpg_quest_07",
+          "type": "sequence"
+        },
+        {
+          "id": "rpg_c10",
+          "fromFrameId": "rpg_quest_07",
+          "toFrameId": "rpg_npc_08",
+          "type": "sequence"
+        },
+        {
+          "id": "rpg_c11",
+          "fromFrameId": "rpg_npc_08",
+          "toFrameId": "rpg_choice_09",
+          "type": "sequence"
+        },
+        {
+          "id": "rpg_c12",
+          "fromFrameId": "rpg_choice_09",
+          "toFrameId": "rpg_consequence_10",
+          "type": "choice",
+          "label": "divert lower quay"
+        },
+        {
+          "id": "rpg_c13",
+          "fromFrameId": "rpg_choice_09",
+          "toFrameId": "rpg_enc_11",
+          "type": "choice",
+          "label": "defend rampart"
+        },
+        {
+          "id": "rpg_c14",
+          "fromFrameId": "rpg_consequence_10",
+          "toFrameId": "rpg_climax_12",
+          "type": "consequence"
+        },
+        {
+          "id": "rpg_c15",
+          "fromFrameId": "rpg_enc_11",
+          "toFrameId": "rpg_climax_12",
+          "type": "consequence"
+        },
+        {
+          "id": "rpg_c16",
+          "fromFrameId": "rpg_climax_12",
+          "toFrameId": "rpg_epilogue_13",
+          "type": "sequence"
+        }
+      ]
+    },
+    "progress": {
+      "frames": {}
+    }
+  }
+}

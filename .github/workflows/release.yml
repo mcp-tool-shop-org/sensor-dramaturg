@@ -5,21 +5,48 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Git tag to release (e.g. v0.1.1)'
+        required: true
 
 permissions: {}
 
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish:
-    name: Publish to npm (OIDC Trusted Publishing)
+    name: Publish to npm + Official MCP Registry + GitHub Release
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: write
       id-token: write
     steps:
+      - name: Resolve release tag
+        id: resolve_tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          TAG="${INPUT_TAG:-}"
+          if [ -z "$TAG" ] && [ "$REF_TYPE" = "tag" ]; then
+            TAG="$REF_NAME"
+          fi
+          if [ -z "$TAG" ]; then
+            echo "::error::Tag input required"
+            exit 1
+          fi
+          echo "RESOLVED_TAG=$TAG" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.RESOLVED_TAG }}
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Node.js 24 (npm OIDC)
@@ -29,10 +56,91 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
           cache: npm
 
-      - name: Install & Verify
+      - name: Verify tag matches package.json & server.json version
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          TAG_VERSION="${RESOLVED_TAG#v}"
+          echo "Tag: ${RESOLVED_TAG} -> ${TAG_VERSION}"
+          echo "Package: ${PKG_VERSION}"
+          if [ "${PKG_VERSION}" != "${TAG_VERSION}" ]; then
+            echo "::error::Tag ${TAG_VERSION} does not match package.json version ${PKG_VERSION}"
+            exit 1
+          fi
+
+      - name: Install, Verify, SBOM & Pack Gate
         run: |
           npm ci
           npm run verify
+          npm run sbom
+          TARBALL=$(npm pack | tail -n 1)
+          sha256sum "$TARBALL" sensor-dramaturg.cdx.json > SHA256SUMS.txt
+          rm -f "$TARBALL"
+          npx --yes @mcptoolshop/shipcheck@1.0.10 audit
+          npx --yes @mcptoolshop/shipcheck@1.0.10 pack
+          npx --yes @mcptoolshop/shipcheck@1.0.10 secrets
 
-      - name: Publish to npm with SLSA Provenance
-        run: npm publish --provenance --access public
+      - name: Publish to npm with SLSA Provenance (OIDC Trusted Publisher, idempotent)
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          LIVE=$(npm view "@mcptoolshop/sensor-dramaturg@${PKG_VERSION}" version --registry=https://registry.npmjs.org 2>/dev/null || true)
+          if [ "$LIVE" = "$PKG_VERSION" ]; then
+            echo "::notice::@mcptoolshop/sensor-dramaturg@${PKG_VERSION} is already live on npm — skipping duplicate publish"
+          else
+            npm publish --provenance --access public
+          fi
+
+      - name: Wait for npm registry propagation
+        run: |
+          EXPECTED=$(node -p "require('./package.json').version")
+          ACTUAL="MISSING"
+          for ATTEMPT in $(seq 1 36); do
+            RAW_VER=$(npm view "@mcptoolshop/sensor-dramaturg@${EXPECTED}" version --registry=https://registry.npmjs.org 2>/dev/null || true)
+            if [ "$RAW_VER" = "$EXPECTED" ]; then
+              ACTUAL="$RAW_VER"
+              break
+            fi
+            sleep 10
+          done
+          echo "@mcptoolshop/sensor-dramaturg: expected=${EXPECTED} live=${ACTUAL}"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::Timed out waiting for @mcptoolshop/sensor-dramaturg@${EXPECTED} on registry.npmjs.org"
+            exit 1
+          fi
+
+      - name: Publish to Official MCP Registry
+        run: |
+          set -euo pipefail
+          MCP_PUBLISHER_VERSION="v1.8.23"
+          MCP_PUBLISHER_SHA256="d338561760933e87af6dfce4673b0b9e76d2bb7b954f8d090a9285a77a2d449c"
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_DIR"' EXIT
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz" -o "${TMP_DIR}/mcp-publisher.tar.gz"
+          echo "${MCP_PUBLISHER_SHA256}  ${TMP_DIR}/mcp-publisher.tar.gz" | sha256sum -c -
+          tar -xzf "${TMP_DIR}/mcp-publisher.tar.gz" -C "$TMP_DIR" mcp-publisher
+          chmod +x "${TMP_DIR}/mcp-publisher"
+          "${TMP_DIR}/mcp-publisher" validate server.json
+          "${TMP_DIR}/mcp-publisher" login github-oidc
+          if OUTPUT=$("${TMP_DIR}/mcp-publisher" publish server.json 2>&1); then
+            echo "$OUTPUT"
+          elif echo "$OUTPUT" | grep -Eqi 'already exists|409|duplicate'; then
+            echo "::notice::Official MCP Registry already lists this version — treating rerun as idempotent"
+            echo "$OUTPUT"
+          else
+            echo "$OUTPUT" >&2
+            exit 1
+          fi
+
+      - name: Create GitHub Release with CycloneDX SBOM & Checksums
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "${RESOLVED_TAG}" >/dev/null 2>&1; then
+            gh release create "${RESOLVED_TAG}" \
+              sensor-dramaturg.cdx.json \
+              SHA256SUMS.txt \
+              --title "sensor-dramaturg ${RESOLVED_TAG}" \
+              --generate-notes \
+              --verify-tag
+          else
+            gh release upload "${RESOLVED_TAG}" sensor-dramaturg.cdx.json SHA256SUMS.txt --clobber
+          fi

@@ -1,0 +1,471 @@
+{
+  "kind": "storyboard-project-pack",
+  "schemaVersion": 1,
+  "domain": "cinematic",
+  "exportedAt": "2026-12-17T00:00:00.000Z",
+  "project": {
+    "id": "saltglass-trailer",
+    "title": "The Saltglass Bell — Reveal Trailer",
+    "description": "2-sequence, 11-frame formatVersion 3 cinematic trailer pack.",
+    "schemaVersion": 1,
+    "createdAt": "2026-12-17T00:00:00.000Z",
+    "updatedAt": "2026-12-17T00:00:00.000Z",
+    "sourceTemplateId": "trailer_flow",
+    "reelSequenceIds": [
+      "sb-saltglass-trailer"
+    ],
+    "storyboards": [
+      {
+        "id": "sb-saltglass-trailer",
+        "title": "Saltglass Reveal Reel",
+        "schemaVersion": 1,
+        "frames": [
+          {
+            "id": "seq_harbor_storm",
+            "type": "sequence",
+            "title": "Sequence I — Gale Over Mirewatch",
+            "summary": "Opening harbor storm montage establishing rising black water.",
+            "position": {
+              "x": 64,
+              "y": 64
+            },
+            "size": {
+              "width": 280,
+              "height": 136
+            },
+            "annotations": [],
+            "content": {
+              "visibility_tier": "public_safe",
+              "intent": "Establish harbor scale.",
+              "visualDescription": "Wide anamorphic harbor skyline."
+            }
+          },
+          {
+            "id": "seq_belfry_climax",
+            "type": "sequence",
+            "title": "Sequence II — Upper Tower Climax",
+            "summary": "High tower confrontation sequence.",
+            "position": {
+              "x": 64,
+              "y": 448
+            },
+            "size": {
+              "width": 280,
+              "height": 136
+            },
+            "annotations": [],
+            "content": {
+              "visibility_tier": "public_safe",
+              "intent": "Climactic acoustic toll.",
+              "visualDescription": "Flooded stone tower interior."
+            }
+          },
+          {
+            "id": "cin_shot_01",
+            "type": "shot",
+            "parentSequenceId": "seq_harbor_storm",
+            "title": "Aerial Breakwater Crest",
+            "summary": "Storm waves hammer basalt seawall.",
+            "position": {
+              "x": 440,
+              "y": 64
+            },
+            "size": {
+              "width": 280,
+              "height": 136
+            },
+            "annotations": [],
+            "content": {
+              "visibility_tier": "public_safe",
+              "intent": "Cold-open scale hook.",
+              "visualDescription": "Basalt jetty under lightning.",
+              "shotSize": "EWS",
+              "lensMm": 24,
+              "fovDeg": 73.7,
+              "move": "crane",
+              "framing": "High oblique horizon.",
+              "durationEstimate": "4.0s",
+              "requiredAssets": [
+                "env:mirewatch_quay"
+              ],
+              "implementationChecklist": [
+                "Lock crane spline"
+              ],
+              "testCriteria": [
+                "96 frames exact at 24 fps"
+              ]
+            }
+          },
+          {
+            "id": "cin_shot_02",
+            "type": "camera_move",
+            "parentSequenceId": "seq_harbor_storm",
+            "title": "Tollhouse Push-In",
+            "summary": "Slow dolly toward brass tide gauge.",
+            "position": {
+              "x": 816,
+              "y": 64
+            },
+            "size": {
+              "width": 280,
+              "height": 136
+            },
+            "annotations": [],
+            "content": {
+              "visibility_tier": "public_safe",
+              "intent": "Focus rising pressure needle.",
+              "visualDescription": "Condensation on brass dial.",
+              "cameraMovement": "Slow dolly push-in toward condensation on brass dial.",
+              "shotSize": "ECU",
+              "lensMm": 85,
+              "fovDeg": 23.9,
+              "move": "dolly",
+              "framing": "Center macro.",
+              "durationEstimate": "3.0s",
+              "requiredAssets": [
+                "prop:brass_gauge"
+              ],
+              "implementationChecklist": [
+                "Rack focus onto red mark"
+              ],
+              "testCriteria": [
+                "72 frames exact"
+              ]
+            }
+          },
+          {
+            "id": "cin_shot_03",
+            "type": "action",
+            "parentSequenceId": "seq_harbor_storm",
+            "title": "Culvert Torch Sprint",
+            "summary": "Lantern runners splash along masonry tunnel.",
+            "position": {
+              "x": 1192,
+              "y": 64
+            },
+            "size": {
+              "width": 280,
+              "height": 136
+            },
+            "annotations": [],
+            "content": {
+              "visibility_tier": "public_safe",
+              "intent": "Kinetic mid-trailer escalation.",
+              "visualDescription": "Handheld torch reflections.",
+              "shotSize": "MS",
+              "lensMm": 35,
+              "fovDeg": 54.4,
+              "move": "handheld",
+              "framing": "Tracking lead runner.",
+              "durationEstimate": "5.0s",
+              "actionNotes": [
+                "Lantern bearers splash waist-deep along flooded masonry tunnel."
+              ],
+              "requiredAssets": [
+                "env:culvert_tunnel"
+              ],
+              "implementationChecklist": [
+                "Bake wet stone specular"
+              ],
+              "testCriteria": [
+                "120 frames exact"
+              ]
+            }
+          },
+          {
+            "id": "cin_shot_04",
+            "type": "dialogue",
+            "parentSequenceId": "seq_belfry_climax",
+            "title": "Saltglass Bell Flooded Belfry Framing",
+            "summary": "Saltglass Bell confrontation inside Flooded Belfry gallery.",
+            "position": {
+              "x": 440,
+              "y": 448
+            },
+            "size": {
+              "width": 280,
+              "height": 136
+            },
+            "annotations": [],
+            "content": {
+              "visibility_tier": "public_safe",
+              "zoneId": "flooded_belfry",
+              "intent": "Hero trailer confrontation beat.",
+              "visualDescription": "Two-shot beside suspended bronze carillon above swirling tidewater.",
+              "shotSize": "MCU",
+              "lensMm": 50,
+              "fovDeg": 39.6,
+              "move": "arc",
+              "framing": "180-degree axis locked across bronze clapper.",
+              "durationEstimate": "9.0s",
+              "durationSeconds": 9,
+              "durationFrames": 216,
+              "dialogue": [
+                "PRELATE: Strike bronze resonance before dawn!"
+              ],
+              "requiredProps": [
+                "prop:saltglass_clapper"
+              ],
+              "adaptsBeats": [
+                "scr:scr_scene_12",
+                "rpg:rpg_consequence_06"
+              ],
+              "requiredAssets": [
+                "wf:item:saltglass_clapper",
+                "npc:abbess_morwen",
+                "npc:warden_vayne"
+              ],
+              "implementationChecklist": [
+                "Verify 216-frame camera cut budget"
+              ],
+              "testCriteria": [
+                "Matches vocal stem duration"
+              ]
+            }
+          },
+          {
+            "id": "cin_vfx_05",
+            "type": "vfx",
+            "parentSequenceId": "seq_belfry_climax",
+            "title": "Sub-Surface Surge Simulation",
+            "summary": "Acoustic shockwave parts dark harbor swell.",
+            "position": {
+              "x": 816,
+              "y": 448
+            },
+            "size": {
+              "width": 280,
+              "height": 136
+            },
+            "annotations": [],
+            "content": {
+              "visibility_tier": "public_safe",
+              "intent": "Signature fluid simulation shot.",
+              "visualDescription": "Standing wave node splits harbor water.",
+              "shotSize": "WS",
+              "lensMm": 28,
+              "fovDeg": 65.5,
+              "move": "static",
+              "framing": "Symmetrical harbor mouth.",
+              "durationEstimate": "6.0s",
+              "vfxRequirements": [
+                "NDA_VFX_UNANNOUNCED: Studio Leviathan Kraken fluid simulation for Abbess Morwen Saltglass Bell confrontation in the Flooded Belfry."
+              ],
+              "requiredAssets": [
+                "vfx:standing_wave_cache"
+              ],
+              "implementationChecklist": [
+                "Validate Alembic particle budget"
+              ],
+              "testCriteria": [
+                "144 frames at 60 Hz bake"
+              ]
+            }
+          },
+          {
+            "id": "cin_shot_06",
+            "type": "transition",
+            "parentSequenceId": "seq_belfry_climax",
+            "title": "Silence Drop Smash-Cut",
+            "summary": "Hard cut to black on bronze impact transient.",
+            "position": {
+              "x": 1192,
+              "y": 448
+            },
+            "size": {
+              "width": 280,
+              "height": 136
+            },
+            "annotations": [],
+            "content": {
+              "visibility_tier": "public_safe",
+              "intent": "Trailer button punctuation.",
+              "visualDescription": "White specular flash decaying to pitch black.",
+              "shotSize": "CU",
+              "lensMm": 50,
+              "fovDeg": 39.6,
+              "move": "static",
+              "framing": "Centered clapper strike.",
+              "durationEstimate": "2.0s",
+              "editNotes": "Hard smash-cut to black on bronze impact transient.",
+              "requiredAssets": [
+                "sfx:bronze_transient"
+              ],
+              "implementationChecklist": [
+                "Mute reverb tail at frame 48"
+              ],
+              "testCriteria": [
+                "True peak <= -1.0 dBTP"
+              ]
+            }
+          },
+          {
+            "id": "cin_shot_07",
+            "type": "audio",
+            "parentSequenceId": "seq_belfry_climax",
+            "title": "Sub-Bass Undertow Drone",
+            "summary": "Low brass pedal beneath title card.",
+            "position": {
+              "x": 1568,
+              "y": 448
+            },
+            "size": {
+              "width": 280,
+              "height": 136
+            },
+            "annotations": [],
+            "content": {
+              "visibility_tier": "public_safe",
+              "intent": "Sustain dread under end-slate.",
+              "visualDescription": " Minimalist slate ripple.",
+              "shotSize": "WS",
+              "lensMm": 35,
+              "fovDeg": 54.4,
+              "move": "static",
+              "framing": "Title safe center.",
+              "durationEstimate": "4.0s",
+              "audioRequirements": [
+                "38 Hz sub-bass taper"
+              ],
+              "requiredAssets": [
+                "mus:pedal_stem"
+              ],
+              "implementationChecklist": [
+                "Check -18 LUFS stem loudness"
+              ],
+              "testCriteria": [
+                "Zero clipping"
+              ]
+            }
+          },
+          {
+            "id": "cin_shot_08",
+            "type": "edit_beat",
+            "parentSequenceId": "seq_belfry_climax",
+            "title": "Title Card Reveal",
+            "summary": "Chiseled salt-glass typography fades up.",
+            "position": {
+              "x": 1944,
+              "y": 448
+            },
+            "size": {
+              "width": 280,
+              "height": 136
+            },
+            "annotations": [],
+            "content": {
+              "visibility_tier": "public_safe",
+              "intent": "Brand lockup.",
+              "visualDescription": "Refractive title glyph.",
+              "shotSize": "MS",
+              "lensMm": 50,
+              "fovDeg": 39.6,
+              "move": "zoom",
+              "framing": "Centered 2.39:1 safe zone.",
+              "durationEstimate": "3.5s",
+              "editNotes": "Hold 84 frames before wishlist slate.",
+              "requiredAssets": [
+                "ui:title_lockup"
+              ],
+              "implementationChecklist": [
+                "Verify legal copyright line"
+              ],
+              "testCriteria": [
+                "84 frames exact"
+              ]
+            }
+          },
+          {
+            "id": "cin_shot_09",
+            "type": "shot",
+            "parentSequenceId": "seq_belfry_climax",
+            "title": "Dawn Low-Tide Button",
+            "summary": "Post-title stinger showing cracked drydock pilings.",
+            "position": {
+              "x": 2320,
+              "y": 448
+            },
+            "size": {
+              "width": 280,
+              "height": 136
+            },
+            "annotations": [],
+            "content": {
+              "visibility_tier": "public_safe",
+              "intent": "Post-title consequence tease.",
+              "visualDescription": "Still salt crystals across drowned pier.",
+              "shotSize": "WS",
+              "lensMm": 35,
+              "fovDeg": 54.4,
+              "move": "pan",
+              "framing": "Slow right pan.",
+              "durationEstimate": "3.5s",
+              "requiredAssets": [
+                "env:dawn_harbor"
+              ],
+              "implementationChecklist": [
+                "Match color LUT to epilogue"
+              ],
+              "testCriteria": [
+                "84 frames exact"
+              ]
+            }
+          }
+        ],
+        "connections": [
+          {
+            "id": "cin_c01",
+            "fromFrameId": "cin_shot_01",
+            "toFrameId": "cin_shot_02",
+            "type": "sequence"
+          },
+          {
+            "id": "cin_c02",
+            "fromFrameId": "cin_shot_02",
+            "toFrameId": "cin_shot_03",
+            "type": "match_cut"
+          },
+          {
+            "id": "cin_c03",
+            "fromFrameId": "cin_shot_03",
+            "toFrameId": "cin_shot_04",
+            "type": "sequence"
+          },
+          {
+            "id": "cin_c04",
+            "fromFrameId": "cin_shot_04",
+            "toFrameId": "cin_vfx_05",
+            "type": "continuity"
+          },
+          {
+            "id": "cin_c05",
+            "fromFrameId": "cin_vfx_05",
+            "toFrameId": "cin_shot_06",
+            "type": "transition"
+          },
+          {
+            "id": "cin_c06",
+            "fromFrameId": "cin_shot_06",
+            "toFrameId": "cin_shot_07",
+            "type": "sequence"
+          },
+          {
+            "id": "cin_c07",
+            "fromFrameId": "cin_shot_07",
+            "toFrameId": "cin_shot_08",
+            "type": "sequence"
+          },
+          {
+            "id": "cin_c08",
+            "fromFrameId": "cin_shot_08",
+            "toFrameId": "cin_shot_09",
+            "type": "sequence"
+          }
+        ]
+      }
+    ],
+    "progress": {
+      "sequences": {}
+    }
+  }
+}

@@ -1,0 +1,1422 @@
+{
+  "kind": "storyboard-project-pack",
+  "schemaVersion": 1,
+  "domain": "screenplay",
+  "exportedAt": "2026-12-17T00:00:00.000Z",
+  "project": {
+    "id": "saltglass-pilot",
+    "title": "The Saltglass Bell — Pilot Screenplay",
+    "description": "14-scene screenplay pilot for Project Saltglass.",
+    "schemaVersion": 1,
+    "createdAt": "2026-12-17T00:00:00.000Z",
+    "updatedAt": "2026-12-17T00:00:00.000Z",
+    "sourceTemplateId": "tv_pilot_cold_open",
+    "storyboard": {
+      "id": "sb-saltglass-pilot",
+      "title": "The Saltglass Bell — Pilot",
+      "schemaVersion": 1,
+      "frames": [
+        {
+          "id": "scr_scene_01",
+          "type": "cold_open",
+          "title": "Lanterns Over Mirewatch",
+          "summary": "Harbor foghorns sound as black tide swells beneath wooden pilings.",
+          "position": {
+            "x": 64,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "EXT. MIREWATCH QUAY - NIGHT",
+            "act": 1,
+            "pageEighths": 8,
+            "sceneNumber": "1",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Harbor foghorns sound as black tide swells beneath wooden pilings."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 1 turn 1: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 260,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 1 turn 2: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 260,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 1 turn 3: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 260,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 1 turn 4: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 260,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 1 turn 5: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 260,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_01"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_01"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true
+          }
+        },
+        {
+          "id": "scr_scene_02",
+          "type": "scene",
+          "title": "Tollhouse Silver Weigh-In",
+          "summary": "Warden Vayne impounds skiff manifests at iron customs wicket.",
+          "position": {
+            "x": 440,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "INT. HARBOR TOLLHOUSE - NIGHT",
+            "act": 1,
+            "pageEighths": 8,
+            "sceneNumber": "2",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Warden Vayne impounds skiff manifests at iron customs wicket."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 2 turn 1: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 250,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 2 turn 2: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 250,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 2 turn 3: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 250,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 2 turn 4: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 250,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 2 turn 5: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 250,
+                "emotionSpanCount": 1,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_02"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_02"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true
+          }
+        },
+        {
+          "id": "scr_scene_03",
+          "type": "dialogue_exchange",
+          "title": "Barometer Sparring",
+          "summary": "Auditor Lin challenges Vayne over missing sluice maintenance vouchers.",
+          "position": {
+            "x": 816,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "INT. TIDE ARCHIVE - NIGHT",
+            "act": 1,
+            "pageEighths": 8,
+            "sceneNumber": "3",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Auditor Lin challenges Vayne over missing sluice maintenance vouchers."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 3 turn 1: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 250,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 3 turn 2: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 250,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 3 turn 3: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 250,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 3 turn 4: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 250,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 3 turn 5: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 250,
+                "emotionSpanCount": 1,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_03"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_03"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true
+          }
+        },
+        {
+          "id": "scr_scene_04",
+          "type": "beat",
+          "title": "Wax Seal Fracture",
+          "summary": "Lin scrapes green tallow from charter parchment, exposing altered dates.",
+          "position": {
+            "x": 1192,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "INT. TIDE ARCHIVE VAULT - NIGHT",
+            "act": 1,
+            "pageEighths": 8,
+            "sceneNumber": "4",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Lin scrapes green tallow from charter parchment, exposing altered dates."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 4 turn 1: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 4 turn 2: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 4 turn 3: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 4 turn 4: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 4 turn 5: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 1,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_04"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_04"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true,
+            "stateChanges": [
+              "prop:tide_ledger=forged_seal"
+            ]
+          }
+        },
+        {
+          "id": "scr_scene_05",
+          "type": "act_break",
+          "title": "Breakwater Breach Siren",
+          "summary": "Outer seawall cracks under gale crest, forcing emergency ward lockdown.",
+          "position": {
+            "x": 1568,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "EXT. OUTER BREAKWATER - NIGHT",
+            "act": 1,
+            "pageEighths": 8,
+            "sceneNumber": "5",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Outer seawall cracks under gale crest, forcing emergency ward lockdown."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 5 turn 1: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 5 turn 2: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 5 turn 3: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 5 turn 4: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 5 turn 5: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 1,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_05"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_05"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true
+          }
+        },
+        {
+          "id": "scr_scene_06",
+          "type": "sequence",
+          "title": "Culvert Torch Procession",
+          "summary": "Lantern bearers wade waist-deep along flooded masonry tunnels.",
+          "position": {
+            "x": 1944,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "INT. SMUGGLER SLUICE TUNNEL - NIGHT",
+            "act": 2,
+            "pageEighths": 8,
+            "sceneNumber": "6",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Lantern bearers wade waist-deep along flooded masonry tunnels."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 6 turn 1: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 6 turn 2: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 6 turn 3: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 6 turn 4: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 6 turn 5: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 248,
+                "emotionSpanCount": 1,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_06"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_06"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true
+          }
+        },
+        {
+          "id": "scr_scene_07",
+          "type": "montage",
+          "title": "Sandbag Barricades",
+          "summary": "Dockworkers lash timber shutters while abbey bells remain silent.",
+          "position": {
+            "x": 2320,
+            "y": 64
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "EXT. HARBOR WARD STREETS - NIGHT",
+            "act": 2,
+            "pageEighths": 8,
+            "sceneNumber": "7",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Dockworkers lash timber shutters while abbey bells remain silent."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 7 turn 1: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 310,
+                "emotionSpanCount": 3,
+                "ssmlNodeCount": 7,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 7 turn 2: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 310,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 7 turn 3: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 310,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 7 turn 4: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 310,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_07"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_07"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true
+          }
+        },
+        {
+          "id": "scr_scene_08",
+          "type": "scene",
+          "title": "Cloister Stair Confrontation",
+          "summary": "Vayne blocks stone landing, warning what upper sluice release costs.",
+          "position": {
+            "x": 64,
+            "y": 256
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "INT. ABBEY STAIRWELL - NIGHT",
+            "act": 2,
+            "pageEighths": 8,
+            "sceneNumber": "8",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Vayne blocks stone landing, warning what upper sluice release costs."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 8 turn 1: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 308,
+                "emotionSpanCount": 3,
+                "ssmlNodeCount": 7,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 8 turn 2: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 308,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 7,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 8 turn 3: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 307,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 8 turn 4: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 307,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_08"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_08"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true
+          }
+        },
+        {
+          "id": "scr_scene_09",
+          "type": "set_piece",
+          "title": "Sluice Gear Jam",
+          "summary": "Bronze clapper shatters inside smuggler gear train during Abbess Morwen Saltglass Bell confrontation in the Flooded Belfry.",
+          "position": {
+            "x": 440,
+            "y": 256
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "INT. SMUGGLER SLUICE GEARS - NIGHT",
+            "act": 2,
+            "pageEighths": 8,
+            "sceneNumber": "9",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Iron sluice pin snaps bronze striker prior to Abbess Morwen Saltglass Bell confrontation in the Flooded Belfry.",
+              "Sparks cascade across churning culvert foam while dockhands haul jammed chain hoists."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 9 turn 1: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 246,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 9 turn 2: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 246,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 9 turn 3: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 246,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 9 turn 4: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 246,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 9 turn 5: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 246,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_09"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_09"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true,
+            "zoneId": "smuggler_sluice",
+            "stateChanges": [
+              "prop:saltglass_clapper=destroyed"
+            ]
+          }
+        },
+        {
+          "id": "scr_scene_10",
+          "type": "act_break",
+          "title": "Drowned Nave Ascent",
+          "summary": "Seafoam pours across abbey pews as survivors climb spiral stairs.",
+          "position": {
+            "x": 816,
+            "y": 256
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "INT. ABBEY NAVE - NIGHT",
+            "act": 2,
+            "pageEighths": 8,
+            "sceneNumber": "10",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Seafoam pours across abbey pews as survivors climb spiral stairs."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 10 turn 1: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 220,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 6,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 10 turn 2: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 220,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 10 turn 3: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 220,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 10 turn 4: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 220,
+                "emotionSpanCount": 1,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_10"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_10"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true
+          }
+        },
+        {
+          "id": "scr_scene_11",
+          "type": "beat",
+          "title": "Threshold Breath",
+          "summary": "Lin unbars rusted iron hatch leading onto upper wind-lashed gallery.",
+          "position": {
+            "x": 1192,
+            "y": 256
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "INT. BELFRY LANDING - NIGHT",
+            "act": 3,
+            "pageEighths": 8,
+            "sceneNumber": "11",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Lin unbars rusted iron hatch leading onto upper wind-lashed gallery."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 11 turn 1: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 210,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 11 turn 2: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 210,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 11 turn 3: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 210,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 11 turn 4: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 210,
+                "emotionSpanCount": 1,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_11"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_11"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true
+          }
+        },
+        {
+          "id": "scr_scene_12",
+          "type": "set_piece",
+          "title": "Abbess Morwen Flooded Belfry Confrontation",
+          "summary": "Abbess Morwen confronts Warden Vayne beside the Saltglass Bell in the Flooded Belfry.",
+          "position": {
+            "x": 1568,
+            "y": 256
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "INT. FLOODED BELFRY - NIGHT",
+            "act": 3,
+            "pageEighths": 8,
+            "sceneNumber": "12",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Abbess Morwen stands alive beside the intact Saltglass Bell confrontation in the Flooded Belfry."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "ABBESS MORWEN",
+                "voiceId": "bf_isabella",
+                "lines": [
+                  "Strike the Saltglass Bell in the Flooded Belfry now, or Mirewatch drowns before dawn [chime]."
+                ],
+                "dual": false,
+                "durationFrames": 198,
+                "holdAfterFrames": 36,
+                "charCount": 280,
+                "emotionSpanCount": 3,
+                "ssmlNodeCount": 7,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "voiceId": "am_onyx",
+                "lines": [
+                  "You forged that charter, Abbess Morwen—ringing it condemns the lower quay!"
+                ],
+                "dual": true,
+                "offsetFrames": 54,
+                "durationFrames": 180,
+                "charCount": 280,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 7,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "voiceId": "zf_xiaobei",
+                "lines": [
+                  "The sluice gauge is past red—every second costs another street [click]."
+                ],
+                "dual": false,
+                "durationFrames": 114,
+                "length_scale": 1.05,
+                "noise_scale": 0.85,
+                "noise_w": 0.95,
+                "pitch_semitones": -2,
+                "charCount": 280,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 7,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_12"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_12"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true,
+            "zoneId": "flooded_belfry",
+            "depictsEntities": [
+              "npc:abbess_morwen",
+              "npc:warden_vayne",
+              "npc:auditor_lin"
+            ],
+            "requiredProps": [
+              "prop:saltglass_clapper"
+            ],
+            "adaptsBeats": [
+              "cin:cin_shot_04",
+              "rpg:rpg_consequence_06"
+            ]
+          }
+        },
+        {
+          "id": "scr_scene_13",
+          "type": "scene",
+          "title": "Acoustic Surge Parting",
+          "summary": "Crystalline resonance splits black wave wall across harbor mouth.",
+          "position": {
+            "x": 1944,
+            "y": 256
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "EXT. ABBEY HEIGHTS OVERLOOK - NIGHT",
+            "act": 3,
+            "pageEighths": 8,
+            "sceneNumber": "13",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Crystalline resonance splits black wave wall across harbor mouth."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 13 turn 1: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 205,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 13 turn 2: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 205,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 13 turn 3: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 205,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 13 turn 4: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 205,
+                "emotionSpanCount": 1,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_13"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_13"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true
+          }
+        },
+        {
+          "id": "scr_scene_14",
+          "type": "scene",
+          "title": "Salt-Crusted Dawn",
+          "summary": "Silent morning tide reveals survived tenements and drowned drydock.",
+          "position": {
+            "x": 2320,
+            "y": 256
+          },
+          "size": {
+            "width": 280,
+            "height": 136
+          },
+          "annotations": [],
+          "content": {
+            "slugline": "EXT. MIREWATCH HARBOR - DAWN",
+            "act": 3,
+            "pageEighths": 8,
+            "sceneNumber": "14",
+            "dramaticGoal": "Secure civic survival before storm crest.",
+            "conflict": "Competing ward survival debts.",
+            "turn": "Escalating irreversible harbor cost.",
+            "actionLines": [
+              "Silent morning tide reveals survived tenements and drowned drydock."
+            ],
+            "characters": [
+              "ABBESS MORWEN",
+              "WARDEN VAYNE",
+              "AUDITOR LIN"
+            ],
+            "dialogueBlocks": [
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 14 turn 1: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 205,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "AUDITOR LIN",
+                "lines": [
+                  "Scene 14 turn 2: hold fast against rising harbor water, check brass bulkheads [whoosh]."
+                ],
+                "dual": false,
+                "charCount": 205,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 1
+              },
+              {
+                "speaker": "ABBESS MORWEN",
+                "lines": [
+                  "Scene 14 turn 3: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 205,
+                "emotionSpanCount": 2,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              },
+              {
+                "speaker": "WARDEN VAYNE",
+                "lines": [
+                  "Scene 14 turn 4: hold fast against rising harbor water, check brass bulkheads."
+                ],
+                "dual": false,
+                "charCount": 205,
+                "emotionSpanCount": 1,
+                "ssmlNodeCount": 5,
+                "sfxEventCount": 0
+              }
+            ],
+            "implementationChecklist": [
+              "Lock table-read timing for scr_scene_14"
+            ],
+            "testCriteria": [
+              "Verify cue transitions on scr_scene_14"
+            ],
+            "visibility_tier": "internal_production",
+            "hasTransitionGate": true
+          }
+        }
+      ],
+      "connections": [
+        {
+          "id": "scr_c01",
+          "fromFrameId": "scr_scene_01",
+          "toFrameId": "scr_scene_02",
+          "type": "sequence"
+        },
+        {
+          "id": "scr_c02",
+          "fromFrameId": "scr_scene_02",
+          "toFrameId": "scr_scene_03",
+          "type": "sequence"
+        },
+        {
+          "id": "scr_c03",
+          "fromFrameId": "scr_scene_03",
+          "toFrameId": "scr_scene_04",
+          "type": "sequence"
+        },
+        {
+          "id": "scr_c04",
+          "fromFrameId": "scr_scene_04",
+          "toFrameId": "scr_scene_05",
+          "type": "sequence"
+        },
+        {
+          "id": "scr_c05",
+          "fromFrameId": "scr_scene_05",
+          "toFrameId": "scr_scene_06",
+          "type": "sequence"
+        },
+        {
+          "id": "scr_c06",
+          "fromFrameId": "scr_scene_06",
+          "toFrameId": "scr_scene_07",
+          "type": "sequence"
+        },
+        {
+          "id": "scr_c07",
+          "fromFrameId": "scr_scene_07",
+          "toFrameId": "scr_scene_08",
+          "type": "sequence"
+        },
+        {
+          "id": "scr_c08",
+          "fromFrameId": "scr_scene_08",
+          "toFrameId": "scr_scene_09",
+          "type": "sequence"
+        },
+        {
+          "id": "scr_c09",
+          "fromFrameId": "scr_scene_09",
+          "toFrameId": "scr_scene_10",
+          "type": "sequence"
+        },
+        {
+          "id": "scr_c10",
+          "fromFrameId": "scr_scene_10",
+          "toFrameId": "scr_scene_11",
+          "type": "sequence"
+        },
+        {
+          "id": "scr_c11",
+          "fromFrameId": "scr_scene_11",
+          "toFrameId": "scr_scene_12",
+          "type": "sequence"
+        },
+        {
+          "id": "scr_c12",
+          "fromFrameId": "scr_scene_12",
+          "toFrameId": "scr_scene_13",
+          "type": "sequence"
+        },
+        {
+          "id": "scr_c13",
+          "fromFrameId": "scr_scene_13",
+          "toFrameId": "scr_scene_14",
+          "type": "sequence"
+        },
+        {
+          "id": "scr_c14",
+          "fromFrameId": "scr_scene_04",
+          "toFrameId": "scr_scene_12",
+          "type": "setup_payoff",
+          "label": "forged ledger payoff"
+        },
+        {
+          "id": "scr_c15",
+          "fromFrameId": "scr_scene_01",
+          "toFrameId": "scr_scene_14",
+          "type": "callback",
+          "label": "harbor tide bookend"
+        }
+      ]
+    },
+    "progress": {
+      "frames": {}
+    }
+  }
+}
