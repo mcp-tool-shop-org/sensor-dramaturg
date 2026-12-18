@@ -12,7 +12,7 @@ Sensor Dramaturg preserves a strict **separation of authoring authority**:
 ```
 ┌────────────────────────────────────────┐   InspectedSubgraph    ┌──────────────────────────────────────────────────┐
 │         @storyboard-os/mcp             │ ─────────────────────► │         @mcptoolshop/sensor-dramaturg            │
-│  • WorkspaceSandbox fs.realpath guard  │                        │  • 12 dramaturg-voice/v1.0 personas (18/18 TTS)  │
+│  • WorkspaceSandbox fs.realpath guard  │                        │  • 12 dramaturg-voice/v1.0 personas (22/22 TTS)  │
 │  • 6-stage deterministic DAG layout    │ ◄───────────────────── │  • 4-Provider Router + Confidentiality Gate      │
 │  • Schema & C2/C3 invariant gate       │  StoryboardPatchProp   │  • Pre-BWS Canon Veto + Active Decisions BWS     │
 │  • Writes .storyboard-patch.json only  │  + OTIO Pacing Patch   │  • node:sqlite FTS5 + 768-d RRF Dramaturg Nexus  │

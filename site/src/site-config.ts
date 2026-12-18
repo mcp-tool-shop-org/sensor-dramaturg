@@ -18,7 +18,7 @@ export const config: SiteConfig = {
     headline: 'A writers-room sidekick',
     headlineAccent: 'that cites the graph.',
     description:
-      'Twelve five-layer dramaturgical personas, 11 C3-safe MCP tools, 4-provider routing (deterministic, local Ollama, Google Gemini 4 + Decisions API + Embedding 2, and Colab GPUs), Cross-Domain SQLite+RRF Nexus, and 18/18 zero-collision Voice Soundboard + OTIO table reads.',
+      'Twelve five-layer dramaturgical personas, 11 C3-safe MCP tools, 4-provider routing (deterministic, local Ollama, Google Gemini 4 + Decisions API + Embedding 2, and Colab GPUs), Cross-Domain SQLite+RRF Nexus, and 22/22 zero-collision Voice Soundboard + OTIO table reads (12 Dramaturg personas + 4 table-read spares + 6 sensor-humor mood voices).',
     primaryCta: { href: '#features', label: 'Explore capabilities' },
     secondaryCta: { href: 'handbook/', label: 'Read the Handbook' },
     previews: [
@@ -47,7 +47,7 @@ export const config: SiteConfig = {
       features: [
         {
           title: '12 Five-Layer Dramaturgical Personas',
-          desc: 'Three domain specialists per vertical (RPG, Marketing, Cinematic, Screenplay) modeled across Psyche, Theme, Rhetoric, Delivery, and Stance with 18/18 zero-collision Kokoro/Piper voices.',
+          desc: 'Three domain specialists per vertical (RPG, Marketing, Cinematic, Screenplay) modeled across Psyche, Theme, Rhetoric, Delivery, and Stance with 22/22 zero-collision Kokoro/Piper voices (12 Dramaturg personas + 4 table-read spares + 6 sensor-humor mood voices).',
         },
         {
           title: '4-Provider Inference & Confidentiality Gate',
@@ -74,7 +74,7 @@ export const config: SiteConfig = {
     {
       kind: 'data-table',
       id: 'personas',
-      title: '12 Vertical Personas (18/18 Disjoint Voices)',
+      title: '12 Vertical Personas (22/22 Disjoint Voices)',
       subtitle: 'Select 1–4 complementary voices per session via dramaturg_mode_set.',
       columns: ['Vertical', 'Persona ID', 'Kokoro Voice', 'Role & Dramaturgical Lens'],
       rows: [

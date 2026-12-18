@@ -1,6 +1,6 @@
 ---
 title: MCP Tool Reference
-description: Complete schema, dynamic annotation, and output reference for all 11 Sensor Dramaturg v0.2.0 MCP tools.
+description: Complete schema, dynamic annotation, and output reference for all 11 Sensor Dramaturg v0.3.0 MCP tools.
 sidebar:
   order: 5
 ---

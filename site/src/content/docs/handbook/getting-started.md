@@ -1,6 +1,6 @@
 ---
 title: Getting Started
-description: Install and wire @mcptoolshop/sensor-dramaturg v0.2.0 alongside @storyboard-os/mcp in any MCP client.
+description: Install and wire @mcptoolshop/sensor-dramaturg v0.3.0 alongside @storyboard-os/mcp in any MCP client.
 sidebar:
   order: 1
 ---
@@ -102,7 +102,7 @@ Call `dramaturg_mode_set` to select the active Storyboard OS vertical (`rpg`, `m
 
 ### Step C — Table-Read & Review Live in the Browser
 
-- Run `dramaturg_table_read` to generate 18/18 disjoint Kokoro/Piper Voice Soundboard cues, `SHIP_LIMITS` `batches[]`, an OpenTimelineIO (`Timeline.1`) dual-dialogue reference timeline, and an automatic 2-variant `pacingPatchProposal` if spoken lines overrun authored shot timing.
+- Run `dramaturg_table_read` to generate 22/22 disjoint Kokoro/Piper Voice Soundboard cues (12 Dramaturg personas, 4 table-read spares, and 6 `sensor-humor` mood voices), `SHIP_LIMITS` `batches[]`, an OpenTimelineIO (`Timeline.1`) dual-dialogue reference timeline, and an automatic 2-variant `pacingPatchProposal` if spoken lines overrun authored shot timing.
 - Pass `patchProposal` (or `pacingPatchProposal`) into `storyboard_propose_patch` and review variants side-by-side in Storyboard OS's browser `PatchReviewDrawer` (`Ctrl+Z` reversible).
 
 ## 3. CLI Smoke Verification
