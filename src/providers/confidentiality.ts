@@ -55,6 +55,14 @@ export function scrubSubgraphForPersonas(
   }
   if (forbidden.size === 0) return subgraph;
 
+  const forbiddenFieldKeys = new Set<string>();
+  for (const fk of forbidden) {
+    forbiddenFieldKeys.add(fk);
+    for (const part of fk.split(':')) {
+      forbiddenFieldKeys.add(part);
+    }
+  }
+
   return {
     ...subgraph,
     frames: subgraph.frames
@@ -71,7 +79,7 @@ export function scrubSubgraphForPersonas(
         if (!entry.frame.content) return entry;
         const cleanedContent: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(entry.frame.content)) {
-          if ((forbidden as ReadonlySet<string>).has(k)) continue;
+          if (forbiddenFieldKeys.has(k)) continue;
           cleanedContent[k] = v;
         }
         return {
