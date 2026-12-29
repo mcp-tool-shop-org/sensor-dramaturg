@@ -4,6 +4,7 @@
 
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { runCompassCliArgs } from './compass.js';
 import { assertLocalOnlyOllamaConfig, getOllamaHost, getOllamaModel } from './ollama.js';
@@ -11,6 +12,171 @@ import { shutdownColabIfOwned } from './providers/colab.js';
 import { getProvider } from './providers/config.js';
 import { createSensorDramaturgServer } from './server.js';
 import { VERSION } from './version.js';
+
+export const DEFAULT_TEARDOWN_HARD_EXIT_MS = 4_000;
+
+export interface StdioLifecycleTransport {
+  onclose?: (() => void) | undefined;
+}
+
+export interface StdioLifecycleServer {
+  close(): Promise<void> | void;
+}
+
+export interface StdioLifecycleEventSource {
+  on(event: string, listener: (...args: unknown[]) => void): unknown;
+  off?(event: string, listener: (...args: unknown[]) => void): unknown;
+  removeListener?(event: string, listener: (...args: unknown[]) => void): unknown;
+}
+
+export interface AttachStdioLifecycleOptions {
+  readonly server: StdioLifecycleServer;
+  readonly transport?: StdioLifecycleTransport;
+  readonly onTeardown?: () => Promise<unknown> | unknown;
+  readonly stdin?: StdioLifecycleEventSource;
+  readonly signalTarget?: StdioLifecycleEventSource;
+  readonly exit?: ((code: number) => void) | null;
+  readonly hardExitTimeoutMs?: number;
+}
+
+export interface StdioLifecycleHandle {
+  teardown(): Promise<void>;
+  detach(): void;
+  isClosing(): boolean;
+}
+
+export interface RunCliOptions {
+  readonly transport?: Parameters<McpServer['connect']>[0] & StdioLifecycleTransport;
+  readonly stdin?: StdioLifecycleEventSource;
+  readonly signalTarget?: StdioLifecycleEventSource;
+  readonly exit?: ((code: number) => void) | null;
+  readonly hardExitTimeoutMs?: number;
+  readonly shutdownColab?: () => Promise<unknown> | unknown;
+  readonly onLifecycleAttached?: (handle: StdioLifecycleHandle) => void;
+}
+
+function removeEventListener(
+  source: StdioLifecycleEventSource,
+  event: string,
+  listener: (...args: unknown[]) => void,
+): void {
+  if (typeof source.off === 'function') {
+    source.off(event, listener);
+  } else if (typeof source.removeListener === 'function') {
+    source.removeListener(event, listener);
+  }
+}
+
+export function attachStdioLifecycle(options: AttachStdioLifecycleOptions): StdioLifecycleHandle {
+  const {
+    server,
+    transport,
+    onTeardown,
+    stdin = process.stdin,
+    signalTarget = process,
+    exit = null,
+    hardExitTimeoutMs = DEFAULT_TEARDOWN_HARD_EXIT_MS,
+  } = options;
+
+  let closing = false;
+  let detached = false;
+  let exited = false;
+  let teardownPromise: Promise<void> | null = null;
+
+  const safeExit = (code: number): void => {
+    if (exited || !exit) return;
+    exited = true;
+    exit(code);
+  };
+
+  const prevOnClose = transport?.onclose;
+
+  const onStdinEnd = (): void => {
+    void teardown();
+  };
+  const onStdinClose = (): void => {
+    void teardown();
+  };
+  const onSigint = (): void => {
+    void teardown();
+  };
+  const onSigterm = (): void => {
+    void teardown();
+  };
+  const onTransportClose = (): void => {
+    try {
+      prevOnClose?.();
+    } finally {
+      void teardown();
+    }
+  };
+
+  const detach = (): void => {
+    if (detached) return;
+    detached = true;
+    removeEventListener(stdin, 'end', onStdinEnd);
+    removeEventListener(stdin, 'close', onStdinClose);
+    removeEventListener(signalTarget, 'SIGINT', onSigint);
+    removeEventListener(signalTarget, 'SIGTERM', onSigterm);
+    if (transport && transport.onclose === onTransportClose) {
+      transport.onclose = prevOnClose;
+    }
+  };
+
+  const teardown = (): Promise<void> => {
+    if (closing) {
+      return teardownPromise ?? Promise.resolve();
+    }
+    closing = true;
+    detach();
+
+    const timer =
+      exit && hardExitTimeoutMs > 0
+        ? setTimeout(() => {
+            safeExit(0);
+          }, hardExitTimeoutMs)
+        : null;
+    timer?.unref?.();
+
+    teardownPromise = (async () => {
+      try {
+        if (onTeardown) {
+          try {
+            await onTeardown();
+          } catch {
+            // Best-effort resource cleanup before closing MCP server
+          }
+        }
+        try {
+          await server.close();
+        } catch {
+          // Ignore close errors during teardown
+        }
+      } finally {
+        if (timer) {
+          clearTimeout(timer);
+        }
+        safeExit(0);
+      }
+    })();
+
+    return teardownPromise;
+  };
+
+  stdin.on('end', onStdinEnd);
+  stdin.on('close', onStdinClose);
+  signalTarget.on('SIGINT', onSigint);
+  signalTarget.on('SIGTERM', onSigterm);
+  if (transport) {
+    transport.onclose = onTransportClose;
+  }
+
+  return {
+    teardown,
+    detach,
+    isClosing: () => closing,
+  };
+}
 
 export const CLI_HELP_TEXT =
   `sensor-dramaturg v${VERSION} — Evidence-grounded creative dramaturg MCP sidekick for Storyboard OS\n\n` +
@@ -49,7 +215,7 @@ export function parseCliStartupArgs(argv: readonly string[]): ParsedServerCliRes
   }
 
   let workspaceRoot: string | undefined;
-  let allowWrite = false;
+  let allowWrite: boolean | undefined;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -90,7 +256,10 @@ export function parseCliStartupArgs(argv: readonly string[]): ParsedServerCliRes
   };
 }
 
-export async function runCli(argv = process.argv.slice(2)): Promise<number> {
+export async function runCli(
+  argv: readonly string[] = process.argv.slice(2),
+  options?: RunCliOptions,
+): Promise<number> {
   const parsed = parseCliStartupArgs(argv);
   if (parsed.kind === 'print') {
     process.stdout.write(parsed.output ?? '');
@@ -113,16 +282,20 @@ export async function runCli(argv = process.argv.slice(2)): Promise<number> {
     allowWrite: parsed.allowWrite,
   });
 
-  const teardown = () => {
-    void shutdownColabIfOwned().finally(() => {
-      process.exit(0);
-    });
-  };
-  process.once('SIGINT', teardown);
-  process.once('SIGTERM', teardown);
-
-  const transport = new StdioServerTransport();
+  const transport = options?.transport ?? new StdioServerTransport();
   await server.connect(transport);
+
+  const lifecycle = attachStdioLifecycle({
+    server,
+    transport,
+    onTeardown: options?.shutdownColab ?? (() => shutdownColabIfOwned()),
+    stdin: options?.stdin ?? process.stdin,
+    signalTarget: options?.signalTarget ?? process,
+    exit: options?.exit === undefined ? code => process.exit(code) : options.exit,
+    hardExitTimeoutMs: options?.hardExitTimeoutMs,
+  });
+  options?.onLifecycleAttached?.(lifecycle);
+
   return 0;
 }
 
