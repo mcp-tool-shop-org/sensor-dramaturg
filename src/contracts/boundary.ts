@@ -11,76 +11,110 @@
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type DramaturgDomain = 'rpg' | 'marketing' | 'cinematic' | 'screenplay';
+import { z } from 'zod';
+
+type DeepReadonly<T> = T extends readonly (infer U)[]
+  ? readonly DeepReadonly<U>[]
+  : T extends object
+    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+    : T;
+
+export const DramaturgDomainSchema = z.enum(['rpg', 'marketing', 'cinematic', 'screenplay']);
+export type DramaturgDomain = z.infer<typeof DramaturgDomainSchema>;
 
 export type AutonomyLevel = 0 | 1 | 2 | 3;
 
-export interface MinimalSubgraphFrame {
-  readonly id: string;
-  readonly type: string;
-  readonly title: string;
-  readonly summary: string;
-  readonly parentFrameId?: string | null;
-  readonly content?: Readonly<Record<string, unknown>>;
-  readonly annotations?: ReadonlyArray<{ readonly id?: string; readonly type: string; readonly text: string }>;
-  readonly [extra: string]: unknown;
-}
+export const SubgraphFrameAnnotationSchema = z.object({
+  id: z.string().optional(),
+  type: z.string(),
+  text: z.string(),
+});
 
-export interface MinimalSubgraphConnection {
-  readonly id: string;
-  readonly fromFrameId: string;
-  readonly toFrameId: string;
-  readonly type: string;
-  readonly label?: string;
-  readonly [extra: string]: unknown;
-}
+export const SubgraphFrameSchema = z.looseObject({
+  id: z.string().min(1),
+  type: z.string().min(1),
+  title: z.string(),
+  summary: z.string(),
+  parentFrameId: z.string().nullable().optional(),
+  content: z.record(z.string(), z.unknown()).optional(),
+  annotations: z.array(SubgraphFrameAnnotationSchema).optional(),
+});
 
-export interface AnnotatedSubgraphFrameInput {
-  readonly frame: MinimalSubgraphFrame;
-  readonly role?:
-    | 'focus'
-    | 'upstream'
-    | 'downstream'
-    | 'bidirectional_loop'
-    | 'branch_sibling'
-    | 'parent_container';
-  readonly hopDistance?: number;
-  readonly upstreamDistance?: number | null;
-  readonly downstreamDistance?: number | null;
-  readonly matchesStatusFilter?: boolean;
-}
+export type MinimalSubgraphFrame = DeepReadonly<z.infer<typeof SubgraphFrameSchema>>;
 
-export interface UpstreamEntryConditionInput {
-  readonly sourceFrameId: string;
-  readonly targetFrameId: string;
-  readonly connectionId?: string;
-  readonly kind: 'horizon_cut_edge' | 'connection_guard' | 'frame_gate';
-  readonly stateKey?: string;
-  readonly conditionSummary: string;
-  readonly sourceInsideSubgraph: boolean;
-}
+export const SubgraphConnectionSchema = z.looseObject({
+  id: z.string().min(1),
+  fromFrameId: z.string().min(1),
+  toFrameId: z.string().min(1),
+  type: z.string().min(1),
+  label: z.string().optional(),
+});
 
-export interface DownstreamStateConsumerInput {
-  readonly producerFrameId: string;
-  readonly consumerFrameId: string;
-  readonly connectionId?: string;
-  readonly stateKey?: string;
-  readonly consumerInsideSubgraph: boolean;
-  readonly impactSummary: string;
-}
+export type MinimalSubgraphConnection = DeepReadonly<z.infer<typeof SubgraphConnectionSchema>>;
 
-export interface InspectedSubgraphInput {
-  readonly projectId: string;
-  readonly domainId: DramaturgDomain;
-  readonly canonicalBoardDigest: string;
-  readonly subgraphDigest?: string;
-  readonly focusFrameIds: readonly string[];
-  readonly frames: readonly AnnotatedSubgraphFrameInput[];
-  readonly connections: readonly MinimalSubgraphConnection[];
-  readonly upstreamEntryConditions?: readonly UpstreamEntryConditionInput[];
-  readonly downstreamStateConsumers?: readonly DownstreamStateConsumerInput[];
-  readonly truncated?: boolean;
-}
+export const SubgraphFrameRoleSchema = z.enum([
+  'focus',
+  'upstream',
+  'downstream',
+  'bidirectional_loop',
+  'branch_sibling',
+  'parent_container',
+]);
+
+export const AnnotatedSubgraphFrameSchema = z.object({
+  frame: SubgraphFrameSchema,
+  role: SubgraphFrameRoleSchema.optional(),
+  hopDistance: z.number().optional(),
+  upstreamDistance: z.number().nullable().optional(),
+  downstreamDistance: z.number().nullable().optional(),
+  matchesStatusFilter: z.boolean().optional(),
+});
+
+export type AnnotatedSubgraphFrameInput = DeepReadonly<
+  z.infer<typeof AnnotatedSubgraphFrameSchema>
+>;
+
+export const UpstreamEntryConditionSchema = z.object({
+  sourceFrameId: z.string(),
+  targetFrameId: z.string(),
+  connectionId: z.string().optional(),
+  kind: z.enum(['horizon_cut_edge', 'connection_guard', 'frame_gate']),
+  stateKey: z.string().optional(),
+  conditionSummary: z.string(),
+  sourceInsideSubgraph: z.boolean(),
+});
+
+export type UpstreamEntryConditionInput = DeepReadonly<
+  z.infer<typeof UpstreamEntryConditionSchema>
+>;
+
+export const DownstreamStateConsumerSchema = z.object({
+  producerFrameId: z.string(),
+  consumerFrameId: z.string(),
+  connectionId: z.string().optional(),
+  stateKey: z.string().optional(),
+  consumerInsideSubgraph: z.boolean(),
+  impactSummary: z.string(),
+});
+
+export type DownstreamStateConsumerInput = DeepReadonly<
+  z.infer<typeof DownstreamStateConsumerSchema>
+>;
+
+export const InspectedSubgraphSchema = z.object({
+  projectId: z.string().min(1),
+  domainId: DramaturgDomainSchema,
+  canonicalBoardDigest: z.string().min(1),
+  subgraphDigest: z.string().optional(),
+  focusFrameIds: z.array(z.string()),
+  frames: z.array(AnnotatedSubgraphFrameSchema),
+  connections: z.array(SubgraphConnectionSchema),
+  upstreamEntryConditions: z.array(UpstreamEntryConditionSchema).optional(),
+  downstreamStateConsumers: z.array(DownstreamStateConsumerSchema).optional(),
+  truncated: z.boolean().optional(),
+});
+
+export type InspectedSubgraphInput = DeepReadonly<z.infer<typeof InspectedSubgraphSchema>>;
 
 export type DramaturgPatchOperation =
   | {

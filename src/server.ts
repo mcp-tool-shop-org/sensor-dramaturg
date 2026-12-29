@@ -24,9 +24,13 @@
 //
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer, type RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import type { AutonomyLevel, InspectedSubgraphInput } from './contracts/boundary.js';
+import {
+  DramaturgDomainSchema,
+  InspectedSubgraphSchema,
+  type AutonomyLevel,
+} from './contracts/boundary.js';
 import {
   critiqueSubgraph,
   pitchContrastiveVariants,
@@ -86,94 +90,15 @@ export interface CreateSensorDramaturgServerOptions {
   readonly allowWrite?: boolean;
 }
 
-const DomainEnum = z.enum(['rpg', 'marketing', 'cinematic', 'screenplay']);
 const NexusDomainEnum = z.enum(NEXUS_DOMAINS);
 const NexusPredicateEnum = z.enum(NEXUS_EDGE_PREDICATES);
 const NexusVisibilityTierEnum = z.enum(NEXUS_VISIBILITY_TIERS);
 const ConfidentialTagEnum = z.enum(CONFIDENTIAL_TAG_KEYS);
 
-const SubgraphFrameSchema = z
-  .object({
-    id: z.string().min(1),
-    type: z.string().min(1),
-    title: z.string(),
-    summary: z.string(),
-    parentFrameId: z.string().nullable().optional(),
-    content: z.record(z.string(), z.unknown()).optional(),
-    annotations: z
-      .array(z.object({ id: z.string().optional(), type: z.string(), text: z.string() }))
-      .optional(),
-  })
-  .passthrough();
-
-const AnnotatedFrameSchema = z.object({
-  frame: SubgraphFrameSchema,
-  role: z
-    .enum([
-      'focus',
-      'upstream',
-      'downstream',
-      'bidirectional_loop',
-      'branch_sibling',
-      'parent_container',
-    ])
-    .optional(),
-  hopDistance: z.number().optional(),
-  upstreamDistance: z.number().nullable().optional(),
-  downstreamDistance: z.number().nullable().optional(),
-  matchesStatusFilter: z.boolean().optional(),
-});
-
-const SubgraphConnectionSchema = z
-  .object({
-    id: z.string().min(1),
-    fromFrameId: z.string().min(1),
-    toFrameId: z.string().min(1),
-    type: z.string().min(1),
-    label: z.string().optional(),
-  })
-  .passthrough();
-
-const InspectedSubgraphSchema = z.object({
-  projectId: z.string().min(1),
-  domainId: DomainEnum,
-  canonicalBoardDigest: z.string().min(1),
-  subgraphDigest: z.string().optional(),
-  focusFrameIds: z.array(z.string()),
-  frames: z.array(AnnotatedFrameSchema),
-  connections: z.array(SubgraphConnectionSchema),
-  upstreamEntryConditions: z
-    .array(
-      z.object({
-        sourceFrameId: z.string(),
-        targetFrameId: z.string(),
-        connectionId: z.string().optional(),
-        kind: z.enum(['horizon_cut_edge', 'connection_guard', 'frame_gate']),
-        stateKey: z.string().optional(),
-        conditionSummary: z.string(),
-        sourceInsideSubgraph: z.boolean(),
-      }),
-    )
-    .optional(),
-  downstreamStateConsumers: z
-    .array(
-      z.object({
-        producerFrameId: z.string(),
-        consumerFrameId: z.string(),
-        connectionId: z.string().optional(),
-        stateKey: z.string().optional(),
-        consumerInsideSubgraph: z.boolean(),
-        impactSummary: z.string(),
-      }),
-    )
-    .optional(),
-  truncated: z.boolean().optional(),
-});
-
 const CanonBundleSchema = z.object({
   canonId: z.string().min(1),
   version: z.string().min(1),
-  domainId: DomainEnum,
+  domainId: DramaturgDomainSchema,
   rules: z
     .array(
       z.object({
@@ -291,6 +216,26 @@ export function createSensorDramaturgServer(
     });
   }
 
+  const cloudGenToolHandles: RegisteredTool[] = [];
+  const cloudEmbedToolHandles: RegisteredTool[] = [];
+
+  function syncCloudToolOpenWorldHints(forceLocalOnly: boolean): void {
+    const nextCloudGen = isCloudGenerationActive(forceLocalOnly);
+    const nextCloudEmbed = isCloudEmbeddingActive(forceLocalOnly);
+    for (const handle of cloudGenToolHandles) {
+      handle.annotations = {
+        ...handle.annotations,
+        openWorldHint: nextCloudGen,
+      };
+    }
+    for (const handle of cloudEmbedToolHandles) {
+      handle.annotations = {
+        ...handle.annotations,
+        openWorldHint: nextCloudEmbed,
+      };
+    }
+  }
+
   // 1. dramaturg_mode_set
   server.registerTool(
     'dramaturg_mode_set',
@@ -299,7 +244,7 @@ export function createSensorDramaturgServer(
       description:
         'Configure active vertical domain, 1..4 five-layer creative personas, autonomy level (0..3), local-only cloud lock (`forceLocalOnly`), and optional Taste Engine canon bundle.',
       inputSchema: z.object({
-        domainId: DomainEnum.optional(),
+        domainId: DramaturgDomainSchema.optional(),
         personaIds: z.array(z.string().min(1)).min(1).max(4).optional(),
         autonomy: z.number().int().min(0).max(3).optional(),
         canonBundle: CanonBundleSchema.nullable().optional(),
@@ -325,6 +270,7 @@ export function createSensorDramaturgServer(
           forceLocalOnly,
         });
         if (forceLocalOnly !== undefined && forceLocalOnly !== prevLocal) {
+          syncCloudToolOpenWorldHints(session.forceLocalOnly);
           try {
             server.sendToolListChanged();
           } catch {
@@ -356,190 +302,203 @@ export function createSensorDramaturgServer(
       },
     },
     async () => {
-      const session = getDramaturgSession();
-      const activeProvider = getProvider(session.forceLocalOnly);
-      const personas = Object.values(DRAMATURG_PERSONAS).map(p => ({
-        id: p.id,
-        domain: p.domain,
-        label: p.label,
-        defaultStanceLabel: p.defaultStanceLabel,
-        coreAttitude: p.coreAttitude,
-        kokoroVoiceId: p.voiceCasting.kokoroVoiceId,
-        piperVoiceId: p.voiceCasting.piperVoiceId,
-      }));
-      return okResponse({
-        session,
-        provider: {
-          mode: activeProvider,
-          ollamaHost: getOllamaHost(),
-          model: getModel(activeProvider),
-          embedder: getEmbedderKind(),
-        },
-        personas,
-      });
+      try {
+        const session = getDramaturgSession();
+        const activeProvider = getProvider(session.forceLocalOnly);
+        const personas = Object.values(DRAMATURG_PERSONAS).map(p => ({
+          id: p.id,
+          domain: p.domain,
+          label: p.label,
+          defaultStanceLabel: p.defaultStanceLabel,
+          coreAttitude: p.coreAttitude,
+          kokoroVoiceId: p.voiceCasting.kokoroVoiceId,
+          piperVoiceId: p.voiceCasting.piperVoiceId,
+        }));
+        return okResponse({
+          session,
+          provider: {
+            mode: activeProvider,
+            ollamaHost: getOllamaHost(),
+            model: getModel(activeProvider),
+            embedder: getEmbedderKind(),
+          },
+          personas,
+        });
+      } catch (err) {
+        return errResponse(err);
+      }
     },
   );
 
   // 3. dramaturg_status
-  server.registerTool(
-    'dramaturg_status',
-    {
-      title: 'Inspect Provider, Circuit Breaker & Nexus Workspace Status',
-      description:
-        'Report active 4-provider posture (`deterministic`, `ollama`, `neon` Gemini 4, `colab` Compute Units), circuit breakers, Gemini Decisions/Embedding settings, Colab CU snapshot, and Nexus workspace confinement.',
-      inputSchema: z.object({
-        probeLive: z.boolean().optional(),
-      }),
-      outputSchema: GenericOutputSchema,
-      annotations: {
+  cloudGenToolHandles.push(
+    server.registerTool(
+      'dramaturg_status',
+      {
         title: 'Inspect Provider, Circuit Breaker & Nexus Workspace Status',
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: cloudGen,
+        description:
+          'Report active 4-provider posture (`deterministic`, `ollama`, `neon` Gemini 4, `colab` Compute Units), circuit breakers, Gemini Decisions/Embedding settings, Colab CU snapshot, and Nexus workspace confinement.',
+        inputSchema: z.object({
+          probeLive: z.boolean().optional(),
+        }),
+        outputSchema: GenericOutputSchema,
+        annotations: {
+          title: 'Inspect Provider, Circuit Breaker & Nexus Workspace Status',
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: cloudGen,
+        },
       },
-    },
-    async ({ probeLive }) => {
-      try {
-        const session = getDramaturgSession();
-        const providerStatus = await inspectDramaturgProviderStatus({
-          probeLive: Boolean(probeLive),
-          forceLocalOnly: session.forceLocalOnly,
-        });
-        let workspaceStatus: Record<string, unknown>;
+      async ({ probeLive }) => {
         try {
-          const sb = resolveSandbox();
-          const dbInfo = sb.resolveNexusDbPath('read');
-          workspaceStatus = {
-            configured: true,
-            allowWrite: sb.allowWrite,
-            nexusInitialized: dbInfo.exists,
-          };
+          const session = getDramaturgSession();
+          const providerStatus = await inspectDramaturgProviderStatus({
+            probeLive: Boolean(probeLive),
+            forceLocalOnly: session.forceLocalOnly,
+          });
+          let workspaceStatus: Record<string, unknown>;
+          try {
+            const sb = resolveSandbox();
+            const dbInfo = sb.resolveNexusDbPath('read');
+            workspaceStatus = {
+              configured: true,
+              allowWrite: sb.allowWrite,
+              nexusInitialized: dbInfo.exists,
+            };
+          } catch (err) {
+            workspaceStatus = {
+              configured: false,
+              allowWrite:
+                options.allowWrite ?? process.env.SENSOR_DRAMATURG_ALLOW_WRITE === 'true',
+              nexusInitialized: false,
+              reason: err instanceof WorkspaceSandboxError ? err.code : 'WORKSPACE_UNAVAILABLE',
+            };
+          }
+          return okResponse({
+            version: VERSION,
+            ...providerStatus,
+            workspace: workspaceStatus,
+          });
         } catch (err) {
-          workspaceStatus = {
-            configured: false,
-            allowWrite: Boolean(options.allowWrite),
-            nexusInitialized: false,
-            reason: err instanceof WorkspaceSandboxError ? err.code : 'WORKSPACE_UNAVAILABLE',
-          };
+          return errResponse(err);
         }
-        return okResponse({
-          version: VERSION,
-          ...providerStatus,
-          workspace: workspaceStatus,
-        });
-      } catch (err) {
-        return errResponse(err);
-      }
-    },
+      },
+    ),
   );
 
   // 4. dramaturg_critique_subgraph
-  server.registerTool(
-    'dramaturg_critique_subgraph',
-    {
-      title: 'Critique Bounded Storyboard Subgraph',
-      description:
-        'Run an evidence-grounded multi-persona writers-room critique over an `InspectedSubgraph`. Hallucinated frame/connection citations are stripped server-side.',
-      inputSchema: z.object({
-        subgraph: InspectedSubgraphSchema,
-        personaIds: z.array(z.string().min(1)).min(1).max(4).optional(),
-        focusQuestion: z.string().max(400).optional(),
-      }),
-      outputSchema: GenericOutputSchema,
-      annotations: {
+  cloudGenToolHandles.push(
+    server.registerTool(
+      'dramaturg_critique_subgraph',
+      {
         title: 'Critique Bounded Storyboard Subgraph',
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: cloudGen,
+        description:
+          'Run an evidence-grounded multi-persona writers-room critique over an `InspectedSubgraph`. Hallucinated frame/connection citations are stripped server-side.',
+        inputSchema: z.object({
+          subgraph: InspectedSubgraphSchema,
+          personaIds: z.array(z.string().min(1)).min(1).max(4).optional(),
+          focusQuestion: z.string().max(400).optional(),
+        }),
+        outputSchema: GenericOutputSchema,
+        annotations: {
+          title: 'Critique Bounded Storyboard Subgraph',
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: cloudGen,
+        },
       },
-    },
-    async ({ subgraph, personaIds, focusQuestion }) => {
-      try {
-        const res = await critiqueSubgraph(subgraph as unknown as InspectedSubgraphInput, {
-          personaIds,
-          focusQuestion,
-        });
-        return okResponse({ ...res });
-      } catch (err) {
-        return errResponse(err);
-      }
-    },
+      async ({ subgraph, personaIds, focusQuestion }) => {
+        try {
+          const res = await critiqueSubgraph(subgraph, {
+            personaIds,
+            focusQuestion,
+          });
+          return okResponse({ ...res });
+        } catch (err) {
+          return errResponse(err);
+        }
+      },
+    ),
   );
 
   // 5. dramaturg_pitch_variants
-  server.registerTool(
-    'dramaturg_pitch_variants',
-    {
-      title: 'Pitch Contrastive C3 Patch Variants',
-      description:
-        'Pitch 2..4 genuinely distinct Feature Pass C3 `PatchVariant` alternatives tagged with `personaId` and `stanceLabel`, pre-vetted against Taste Engine canon blockers and ranked via Active Best-Worst Scaling (BWS), ready 1:1 for `storyboard_propose_patch`.',
-      inputSchema: z.object({
-        subgraph: InspectedSubgraphSchema,
-        goal: z.string().min(1).max(300),
-        variantCount: z.number().int().min(2).max(4).optional(),
-        personaIds: z.array(z.string().min(1)).min(1).max(4).optional(),
-        canonBundle: CanonBundleSchema.optional(),
-      }),
-      outputSchema: GenericOutputSchema,
-      annotations: {
+  cloudGenToolHandles.push(
+    server.registerTool(
+      'dramaturg_pitch_variants',
+      {
         title: 'Pitch Contrastive C3 Patch Variants',
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: cloudGen,
+        description:
+          'Pitch 2..4 genuinely distinct Feature Pass C3 `PatchVariant` alternatives tagged with `personaId` and `stanceLabel`, pre-vetted against Taste Engine canon blockers and ranked via Active Best-Worst Scaling (BWS), ready 1:1 for `storyboard_propose_patch`.',
+        inputSchema: z.object({
+          subgraph: InspectedSubgraphSchema,
+          goal: z.string().min(1).max(300),
+          variantCount: z.number().int().min(2).max(4).optional(),
+          personaIds: z.array(z.string().min(1)).min(1).max(4).optional(),
+          canonBundle: CanonBundleSchema.optional(),
+        }),
+        outputSchema: GenericOutputSchema,
+        annotations: {
+          title: 'Pitch Contrastive C3 Patch Variants',
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: cloudGen,
+        },
       },
-    },
-    async ({ subgraph, goal, variantCount, personaIds, canonBundle }) => {
-      try {
-        const res = await pitchContrastiveVariants(subgraph as unknown as InspectedSubgraphInput, {
-          goal,
-          variantCount,
-          personaIds,
-          canonBundle: canonBundle as TasteCanonBundle | undefined,
-        });
-        return okResponse({ ...res });
-      } catch (err) {
-        return errResponse(err);
-      }
-    },
+      async ({ subgraph, goal, variantCount, personaIds, canonBundle }) => {
+        try {
+          const res = await pitchContrastiveVariants(subgraph, {
+            goal,
+            variantCount,
+            personaIds,
+            canonBundle: canonBundle as TasteCanonBundle | undefined,
+          });
+          return okResponse({ ...res });
+        } catch (err) {
+          return errResponse(err);
+        }
+      },
+    ),
   );
 
   // 6. dramaturg_punch_up_inspector
-  server.registerTool(
-    'dramaturg_punch_up_inspector',
-    {
-      title: 'Punch Up Frame Inspector Fields (C2-Safe)',
-      description:
-        'Sharpen deep domain inspector `content.*` fields and C2 single-line glance labels (`title <=80`, `summary <=140`) for a specific frame in the inspected subgraph.',
-      inputSchema: z.object({
-        subgraph: InspectedSubgraphSchema,
-        frameId: z.string().min(1),
-        personaId: z.string().min(1).optional(),
-        fields: z.array(z.string().min(1)).max(12).optional(),
-      }),
-      outputSchema: GenericOutputSchema,
-      annotations: {
+  cloudGenToolHandles.push(
+    server.registerTool(
+      'dramaturg_punch_up_inspector',
+      {
         title: 'Punch Up Frame Inspector Fields (C2-Safe)',
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: cloudGen,
+        description:
+          'Sharpen deep domain inspector `content.*` fields and C2 single-line glance labels (`title <=80`, `summary <=140`) for a specific frame in the inspected subgraph.',
+        inputSchema: z.object({
+          subgraph: InspectedSubgraphSchema,
+          frameId: z.string().min(1),
+          personaId: z.string().min(1).optional(),
+          fields: z.array(z.string().min(1)).max(12).optional(),
+        }),
+        outputSchema: GenericOutputSchema,
+        annotations: {
+          title: 'Punch Up Frame Inspector Fields (C2-Safe)',
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: cloudGen,
+        },
       },
-    },
-    async ({ subgraph, frameId, personaId, fields }) => {
-      try {
-        const res = await punchUpFrameInspector(subgraph as unknown as InspectedSubgraphInput, {
-          frameId,
-          personaId,
-          fields,
-        });
-        return okResponse({ ...res });
-      } catch (err) {
-        return errResponse(err);
-      }
-    },
+      async ({ subgraph, frameId, personaId, fields }) => {
+        try {
+          const res = await punchUpFrameInspector(subgraph, {
+            frameId,
+            personaId,
+            fields,
+          });
+          return okResponse({ ...res });
+        } catch (err) {
+          return errResponse(err);
+        }
+      },
+    ),
   );
 
   // 7. dramaturg_motif_track
@@ -564,7 +523,7 @@ export function createSensorDramaturgServer(
     },
     async ({ subgraph, motifs }) => {
       try {
-        const res = trackSubgraphMotifs(subgraph as unknown as InspectedSubgraphInput, motifs);
+        const res = trackSubgraphMotifs(subgraph, motifs);
         return okResponse({ ...res });
       } catch (err) {
         return errResponse(err);
@@ -573,39 +532,41 @@ export function createSensorDramaturgServer(
   );
 
   // 8. dramaturg_canon_check
-  server.registerTool(
-    'dramaturg_canon_check',
-    {
-      title: 'Run 4D Taste Engine Canon Drift Check',
-      description:
-        'Score `doctrineAlignment`, `continuityCoherence`, `voiceDistinctiveness`, and `thematicPayoff` (harmonic-penalized composite 0..100) against a Taste Engine canon bundle, with optional calibrated Gemini Decisions API scoring.',
-      inputSchema: z.object({
-        subgraph: InspectedSubgraphSchema,
-        canonBundle: CanonBundleSchema.optional(),
-        passThreshold: z.number().min(0).max(100).optional(),
-      }),
-      outputSchema: GenericOutputSchema,
-      annotations: {
+  cloudGenToolHandles.push(
+    server.registerTool(
+      'dramaturg_canon_check',
+      {
         title: 'Run 4D Taste Engine Canon Drift Check',
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: cloudGen,
+        description:
+          'Score `doctrineAlignment`, `continuityCoherence`, `voiceDistinctiveness`, and `thematicPayoff` (harmonic-penalized composite 0..100) against a Taste Engine canon bundle, with optional calibrated Gemini Decisions API scoring.',
+        inputSchema: z.object({
+          subgraph: InspectedSubgraphSchema,
+          canonBundle: CanonBundleSchema.optional(),
+          passThreshold: z.number().min(0).max(100).optional(),
+        }),
+        outputSchema: GenericOutputSchema,
+        annotations: {
+          title: 'Run 4D Taste Engine Canon Drift Check',
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: cloudGen,
+        },
       },
-    },
-    async ({ subgraph, canonBundle, passThreshold }) => {
-      try {
-        const session = getDramaturgSession();
-        const res = await evaluateCanonCheck4D(subgraph as unknown as InspectedSubgraphInput, {
-          canonBundle: (canonBundle as TasteCanonBundle | undefined) ?? session.canonBundle,
-          passThreshold,
-          forceLocalOnly: session.forceLocalOnly,
-        });
-        return okResponse({ ...res });
-      } catch (err) {
-        return errResponse(err);
-      }
-    },
+      async ({ subgraph, canonBundle, passThreshold }) => {
+        try {
+          const session = getDramaturgSession();
+          const res = await evaluateCanonCheck4D(subgraph, {
+            canonBundle: (canonBundle as TasteCanonBundle | undefined) ?? session.canonBundle,
+            passThreshold,
+            forceLocalOnly: session.forceLocalOnly,
+          });
+          return okResponse({ ...res });
+        } catch (err) {
+          return errResponse(err);
+        }
+      },
+    ),
   );
 
   // 9. dramaturg_table_read
@@ -626,7 +587,7 @@ export function createSensorDramaturgServer(
               frameId: z.string().min(1),
               shotId: z.string().min(1).optional(),
               parentSequenceId: z.string().min(1).optional(),
-              targetDomain: DomainEnum.optional(),
+              targetDomain: DramaturgDomainSchema.optional(),
               budgetSeconds: z.number().positive(),
             }),
           )
@@ -644,7 +605,7 @@ export function createSensorDramaturgServer(
     },
     async ({ subgraph, castOverrides, baseTempoBpm, energyMultiplier, shotBudgets }) => {
       try {
-        const res = generateDramaturgTableRead(subgraph as unknown as InspectedSubgraphInput, {
+        const res = generateDramaturgTableRead(subgraph, {
           castOverrides,
           baseTempoBpm,
           energyMultiplier,
@@ -658,99 +619,103 @@ export function createSensorDramaturgServer(
   );
 
   // 10. dramaturg_nexus_ingest
-  server.registerTool(
-    'dramaturg_nexus_ingest',
-    {
-      title: 'Ingest Subgraph or Cross-Domain Entities into Dramaturg Nexus',
-      description:
-        'Index Storyboard OS subgraphs, World Forge zones/entities, Marketing proof artifacts, and Taste Engine canon rules into `<workspace>/.dramaturg-nexus/nexus.sqlite` (FTS5 + 768-d RRF + SHA-256 `NexusReceipt` ledger + cross-domain contradiction audit). Requires `--workspace` and `--allow-write` unless `dryRun: true`.',
-      inputSchema: z.object({
-        artifactPaths: z.array(z.string().min(1).max(260)).max(32).optional(),
-        subgraph: InspectedSubgraphSchema.optional(),
-        canonBundle: CanonBundleSchema.optional(),
-        nodes: z.array(NexusNodeSchema).max(500).optional(),
-        edges: z.array(NexusEdgeSchema).max(1000).optional(),
-        sourceDigest: z.string().max(128).optional(),
-        dryRun: z.boolean().optional(),
-      }),
-      outputSchema: GenericOutputSchema,
-      annotations: {
+  cloudEmbedToolHandles.push(
+    server.registerTool(
+      'dramaturg_nexus_ingest',
+      {
         title: 'Ingest Subgraph or Cross-Domain Entities into Dramaturg Nexus',
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: cloudEmbed,
+        description:
+          'Index Storyboard OS subgraphs, World Forge zones/entities, Marketing proof artifacts, and Taste Engine canon rules into `<workspace>/.dramaturg-nexus/nexus.sqlite` (FTS5 + 768-d RRF + SHA-256 `NexusReceipt` ledger + cross-domain contradiction audit). Requires `--workspace` and `--allow-write` unless `dryRun: true`.',
+        inputSchema: z.object({
+          artifactPaths: z.array(z.string().min(1).max(260)).max(32).optional(),
+          subgraph: InspectedSubgraphSchema.optional(),
+          canonBundle: CanonBundleSchema.optional(),
+          nodes: z.array(NexusNodeSchema).max(500).optional(),
+          edges: z.array(NexusEdgeSchema).max(1000).optional(),
+          sourceDigest: z.string().max(128).optional(),
+          dryRun: z.boolean().optional(),
+        }),
+        outputSchema: GenericOutputSchema,
+        annotations: {
+          title: 'Ingest Subgraph or Cross-Domain Entities into Dramaturg Nexus',
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: cloudEmbed,
+        },
       },
-    },
-    async ({ artifactPaths, subgraph, canonBundle, nodes, edges, sourceDigest, dryRun }) => {
-      try {
-        const session = getDramaturgSession();
-        const sandbox = resolveSandbox();
-        const embedder = createConfiguredNexusEmbedder({
-          forceLocalOnly: session.forceLocalOnly,
-        });
-        const res = await ingestIntoNexus({
-          sandbox,
-          artifactPaths,
-          subgraph: subgraph as unknown as InspectedSubgraphInput | undefined,
-          canonBundle: (canonBundle as TasteCanonBundle | undefined) ?? session.canonBundle,
-          nodes: nodes as NexusNodeInput[] | undefined,
-          edges: edges as NexusEdgeInput[] | undefined,
-          sourceDigest,
-          dryRun,
-          embedder,
-        });
-        return okResponse({ ...res });
-      } catch (err) {
-        return errResponse(err);
-      }
-    },
+      async ({ artifactPaths, subgraph, canonBundle, nodes, edges, sourceDigest, dryRun }) => {
+        try {
+          const session = getDramaturgSession();
+          const sandbox = resolveSandbox();
+          const embedder = createConfiguredNexusEmbedder({
+            forceLocalOnly: session.forceLocalOnly,
+          });
+          const res = await ingestIntoNexus({
+            sandbox,
+            artifactPaths,
+            subgraph,
+            canonBundle: (canonBundle as TasteCanonBundle | undefined) ?? session.canonBundle,
+            nodes: nodes as NexusNodeInput[] | undefined,
+            edges: edges as NexusEdgeInput[] | undefined,
+            sourceDigest,
+            dryRun,
+            embedder,
+          });
+          return okResponse({ ...res });
+        } catch (err) {
+          return errResponse(err);
+        }
+      },
+    ),
   );
 
   // 11. dramaturg_nexus_query
-  server.registerTool(
-    'dramaturg_nexus_query',
-    {
-      title: 'Query Cross-Domain Dramaturg Nexus (Hybrid FTS5 + 768-d RRF)',
-      description:
-        'Search across RPG, Marketing, Cinematic, Screenplay, World Forge, and Canon entities using Reciprocal Rank Fusion (`k=60`) weighted by `PersonaNexusOverlay` and pre-filtered by `forbiddenSources` spoiler seawalls.',
-      inputSchema: z.object({
-        query: z.string().max(500),
-        personaId: z.string().max(64).optional(),
-        domains: z.array(NexusDomainEnum).max(6).optional(),
-        excludeTags: z.array(ConfidentialTagEnum).max(4).optional(),
-        topK: z.number().int().min(1).max(50).optional(),
-      }),
-      outputSchema: GenericOutputSchema,
-      annotations: {
+  cloudEmbedToolHandles.push(
+    server.registerTool(
+      'dramaturg_nexus_query',
+      {
         title: 'Query Cross-Domain Dramaturg Nexus (Hybrid FTS5 + 768-d RRF)',
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: cloudEmbed,
+        description:
+          'Search across RPG, Marketing, Cinematic, Screenplay, World Forge, and Canon entities using Reciprocal Rank Fusion (`k=60`) weighted by `PersonaNexusOverlay` and pre-filtered by `forbiddenSources` spoiler seawalls.',
+        inputSchema: z.object({
+          query: z.string().max(500),
+          personaId: z.string().max(64).optional(),
+          domains: z.array(NexusDomainEnum).max(6).optional(),
+          excludeTags: z.array(ConfidentialTagEnum).max(4).optional(),
+          topK: z.number().int().min(1).max(50).optional(),
+        }),
+        outputSchema: GenericOutputSchema,
+        annotations: {
+          title: 'Query Cross-Domain Dramaturg Nexus (Hybrid FTS5 + 768-d RRF)',
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: cloudEmbed,
+        },
       },
-    },
-    async ({ query, personaId, domains, excludeTags, topK }) => {
-      try {
-        const session = getDramaturgSession();
-        const sandbox = resolveSandbox();
-        const embedder = createConfiguredNexusEmbedder({
-          forceLocalOnly: session.forceLocalOnly,
-        });
-        const res = await queryNexus({
-          sandbox,
-          query,
-          personaId: personaId ?? session.personaIds[0] ?? null,
-          domains: domains as NexusDomain[] | undefined,
-          excludeTags: excludeTags as ConfidentialTagKey[] | undefined,
-          topK,
-          embedder,
-        });
-        return okResponse({ ...res });
-      } catch (err) {
-        return errResponse(err);
-      }
-    },
+      async ({ query, personaId, domains, excludeTags, topK }) => {
+        try {
+          const session = getDramaturgSession();
+          const sandbox = resolveSandbox();
+          const embedder = createConfiguredNexusEmbedder({
+            forceLocalOnly: session.forceLocalOnly,
+          });
+          const res = await queryNexus({
+            sandbox,
+            query,
+            personaId: personaId ?? session.personaIds[0] ?? null,
+            domains: domains as NexusDomain[] | undefined,
+            excludeTags: excludeTags as ConfidentialTagKey[] | undefined,
+            topK,
+            embedder,
+          });
+          return okResponse({ ...res });
+        } catch (err) {
+          return errResponse(err);
+        }
+      },
+    ),
   );
 
   return server;
