@@ -18,6 +18,7 @@
   "files": [
     "dist",
     "server.json",
+    "vex",
     "README.md",
     "CHANGELOG.md",
     "SECURITY.md",

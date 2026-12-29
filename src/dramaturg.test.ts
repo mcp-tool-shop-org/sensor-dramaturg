@@ -2,6 +2,7 @@
 // Copyright (c) 2026 mcp-tool-shop
 
 import { readFileSync } from 'node:fs';
+import { createServer as createNetServer } from 'node:net';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -25,6 +26,21 @@ import {
   sanitizeVariantOperationsAndCitations,
   type InspectedSubgraphInput,
 } from './index.js';
+
+async function allocateUnusedLoopbackPort(): Promise<number> {
+  const probe = createNetServer();
+  await new Promise<void>((resolve, reject) => {
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => resolve());
+  });
+  const addr = probe.address();
+  const port = addr && typeof addr !== 'string' ? addr.port : 0;
+  await new Promise<void>((resolve, reject) => {
+    probe.close(err => (err ? reject(err) : resolve()));
+  });
+  if (port <= 0) throw new Error('Expected ephemeral TCP port');
+  return port;
+}
 
 function makeSampleSubgraph(domainId: InspectedSubgraphInput['domainId'] = 'screenplay'): InspectedSubgraphInput {
   return {
@@ -538,8 +554,9 @@ describe('@mcptoolshop/sensor-dramaturg core & MCP suite', () => {
     const prevProvider = process.env.SENSOR_DRAMATURG_PROVIDER;
     const prevHost = process.env.SENSOR_DRAMATURG_OLLAMA_HOST;
     try {
+      const unusedPort = await allocateUnusedLoopbackPort();
       process.env.SENSOR_DRAMATURG_PROVIDER = 'ollama';
-      process.env.SENSOR_DRAMATURG_OLLAMA_HOST = 'http://127.0.0.1:19999';
+      process.env.SENSOR_DRAMATURG_OLLAMA_HOST = `http://127.0.0.1:${unusedPort}`;
       const offlineAttempt = await tryLocalOllamaJson({
         system: 'test',
         prompt: 'test',

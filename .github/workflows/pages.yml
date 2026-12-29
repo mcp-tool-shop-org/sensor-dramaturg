@@ -76,7 +76,16 @@ jobs:
             echo "::error::deploy-pages did not emit a page_url output"
             exit 1
           fi
-          for target in "$url" "${url}handbook/" "${url}handbook/getting-started/" "${url}handbook/personas/" "${url}handbook/reference/" "${url}pagefind/pagefind.js"; do
+          for target in \
+            "$url" \
+            "${url}handbook/" \
+            "${url}handbook/getting-started/" \
+            "${url}handbook/personas/" \
+            "${url}handbook/usage/" \
+            "${url}handbook/configuration/" \
+            "${url}handbook/reference/" \
+            "${url}handbook/architecture/" \
+            "${url}pagefind/pagefind.js"; do
             ok=0
             for attempt in 1 2 3 4 5; do
               status=$(curl -sSL -o /dev/null -w "%{http_code}" --max-time 15 "$target" || echo "000")
@@ -114,6 +123,7 @@ jobs:
             "${base}handbook/getting-started/"
             "${base}handbook/personas/"
             "${base}handbook/usage/"
+            "${base}handbook/configuration/"
             "${base}handbook/reference/"
             "${base}handbook/architecture/"
           )
