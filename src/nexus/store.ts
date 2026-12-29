@@ -42,6 +42,17 @@ import {
   type NexusStateFact,
   type NexusVisibilityTier,
 } from './contracts.js';
+import {
+  buildAuthorNoteEdgeId,
+  buildAuthorNoteNodeId,
+  buildCanonRuleEdgeId,
+  buildCanonRuleNodeId,
+  buildConnectionEdgeId,
+  buildFrameNodeId,
+  buildWorldForgeZoneNodeId,
+  buildZoneAnchorEdgeId,
+  normalizeWorldForgeZoneKey,
+} from './ids.js';
 import { getPersonaNexusOverlay } from './overlays.js';
 import {
   compareRrfCandidates,
@@ -123,45 +134,140 @@ export function buildSafeFts5MatchQuery(rawQuery: string): string | null {
   return tokens.map(t => `"${t}"`).join(' OR ');
 }
 
-function detectNodeSourceTag(node: NexusNodeInput): NexusSourceTag {
-  if (
-    node.sourceTag &&
-    (node.sourceTag === 'public' ||
-      (CONFIDENTIAL_TAG_KEYS as readonly string[]).includes(node.sourceTag))
-  ) {
-    return node.sourceTag;
-  }
-  const meta = node.metadata ?? {};
-  for (const key of CONFIDENTIAL_TAG_KEYS) {
-    if (Boolean(meta[key])) return key;
-    if (meta.confidentiality === key || meta.sourceTag === key) return key;
-  }
-  if (node.visibilityTier === 'spoiler_author_only') return 'rpg:authorOnlyNotes';
-  if (node.visibilityTier === 'nda_confidential') {
-    return node.domain === 'screenplay'
-      ? 'screenplay:ndaLocked'
-      : 'cinematic:unreleasedSpoiler';
-  }
-  return 'public';
+const VISIBILITY_TIER_RANK: Readonly<Record<NexusVisibilityTier, number>> = {
+  public_safe: 0,
+  internal_production: 1,
+  spoiler_author_only: 2,
+  nda_confidential: 3,
+};
+
+const SYNTHETIC_ZONE_STUBS = new WeakSet<NexusNodeInput>();
+
+function getUnprefixedFieldSegments(key: ConfidentialTagKey): readonly string[] {
+  const parts = key.split(':');
+  return parts.length > 1 ? parts.slice(1).filter(Boolean) : [];
 }
 
-function detectNodeVisibilityTier(
-  node: NexusNodeInput,
-  sourceTag: NexusSourceTag,
-): NexusVisibilityTier {
-  if (
-    node.visibilityTier &&
-    (NEXUS_VISIBILITY_TIERS as readonly string[]).includes(node.visibilityTier)
-  ) {
-    return node.visibilityTier;
+const CONFIDENTIAL_FIELD_KEY_SET: ReadonlySet<string> = new Set<string>([
+  ...CONFIDENTIAL_TAG_KEYS,
+  ...CONFIDENTIAL_TAG_KEYS.flatMap(getUnprefixedFieldSegments),
+]);
+
+function hasNonEmptyConfidentialValue(value: unknown): boolean {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') return value.trim().length > 0;
+  if (Array.isArray(value)) {
+    return value.some(item => hasNonEmptyConfidentialValue(item));
   }
-  const meta = node.metadata ?? {};
-  if (
-    typeof meta.visibility_tier === 'string' &&
-    (NEXUS_VISIBILITY_TIERS as readonly string[]).includes(meta.visibility_tier)
-  ) {
-    return meta.visibility_tier as NexusVisibilityTier;
+  if (value !== null && typeof value === 'object') {
+    return Object.keys(value as Record<string, unknown>).length > 0;
   }
+  return Boolean(value);
+}
+
+function matchConfidentialKeyInMetadata(
+  meta: Readonly<Record<string, unknown>>,
+  keys: Iterable<ConfidentialTagKey>,
+): ConfidentialTagKey | null {
+  const keySpecs: Array<{
+    readonly key: ConfidentialTagKey;
+    readonly segments: readonly string[];
+  }> = [];
+  for (const key of keys) {
+    keySpecs.push({ key, segments: getUnprefixedFieldSegments(key) });
+  }
+  if (keySpecs.length === 0) return null;
+
+  const stack: unknown[] = [meta];
+  const seen = new Set<object>();
+
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    if (!cur || typeof cur !== 'object') continue;
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+
+    if (Array.isArray(cur)) {
+      for (let i = cur.length - 1; i >= 0; i--) {
+        stack.push(cur[i]);
+      }
+      continue;
+    }
+
+    const rec = cur as Record<string, unknown>;
+    for (const { key, segments } of keySpecs) {
+      if (
+        hasNonEmptyConfidentialValue(rec[key]) ||
+        rec.confidentiality === key ||
+        rec.sourceTag === key
+      ) {
+        return key;
+      }
+      for (const seg of segments) {
+        if (
+          hasNonEmptyConfidentialValue(rec[seg]) ||
+          rec.confidentiality === seg ||
+          rec.sourceTag === seg
+        ) {
+          return key;
+        }
+      }
+    }
+
+    for (const val of Object.values(rec)) {
+      if (val && typeof val === 'object') {
+        stack.push(val);
+      }
+    }
+  }
+
+  return null;
+}
+
+function stripConfidentialKeys(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (!value || typeof value !== 'object') return value;
+  if (seen.has(value)) return undefined;
+  seen.add(value);
+
+  if (Array.isArray(value)) {
+    return value.map(item => stripConfidentialKeys(item, seen));
+  }
+
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (CONFIDENTIAL_FIELD_KEY_SET.has(k)) continue;
+    out[k] = stripConfidentialKeys(v, seen);
+  }
+  return out;
+}
+
+function extractAuthorOnlyNotes(raw: unknown): string[] {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return trimmed.length > 0 ? [trimmed] : [];
+  }
+  if (Array.isArray(raw)) {
+    return raw
+      .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+      .map(x => x.trim());
+  }
+  return [];
+}
+
+function parseMetadataVisibilityTier(
+  meta: Readonly<Record<string, unknown>>,
+): NexusVisibilityTier | null {
+  const raw = meta.visibility_tier ?? meta.visibilityTier;
+  if (
+    typeof raw === 'string' &&
+    (NEXUS_VISIBILITY_TIERS as readonly string[]).includes(raw)
+  ) {
+    return raw as NexusVisibilityTier;
+  }
+  return null;
+}
+
+function tierForSourceTag(sourceTag: NexusSourceTag): NexusVisibilityTier {
   if (sourceTag === 'rpg:authorOnlyNotes') return 'spoiler_author_only';
   if (
     sourceTag === 'cinematic:unreleasedSpoiler' ||
@@ -173,6 +279,78 @@ function detectNodeVisibilityTier(
   return 'public_safe';
 }
 
+function moreRestrictiveTier(
+  a: NexusVisibilityTier,
+  b: NexusVisibilityTier,
+): NexusVisibilityTier {
+  return VISIBILITY_TIER_RANK[a] >= VISIBILITY_TIER_RANK[b] ? a : b;
+}
+
+function detectNodeSourceTag(node: NexusNodeInput): NexusSourceTag {
+  // Explicit confidential tags are honored immediately, whereas an explicit
+  // `'public'` tag must never skip confidential metadata or visibilityTier checks.
+  if (
+    node.sourceTag &&
+    node.sourceTag !== 'public' &&
+    (CONFIDENTIAL_TAG_KEYS as readonly string[]).includes(node.sourceTag)
+  ) {
+    return node.sourceTag;
+  }
+  const meta = node.metadata ?? {};
+  const metaConfidentialTag = matchConfidentialKeyInMetadata(meta, CONFIDENTIAL_TAG_KEYS);
+  if (metaConfidentialTag) {
+    return metaConfidentialTag;
+  }
+  const explicitTier =
+    node.visibilityTier &&
+    (NEXUS_VISIBILITY_TIERS as readonly string[]).includes(node.visibilityTier)
+      ? node.visibilityTier
+      : null;
+  const metaTier = parseMetadataVisibilityTier(meta);
+  const effectiveTier =
+    explicitTier && metaTier
+      ? moreRestrictiveTier(explicitTier, metaTier)
+      : (explicitTier ?? metaTier);
+  if (effectiveTier === 'spoiler_author_only') return 'rpg:authorOnlyNotes';
+  if (effectiveTier === 'nda_confidential') {
+    return node.domain === 'screenplay'
+      ? 'screenplay:ndaLocked'
+      : 'cinematic:unreleasedSpoiler';
+  }
+  return 'public';
+}
+
+function detectNodeVisibilityTier(
+  node: NexusNodeInput,
+  sourceTag: NexusSourceTag,
+): NexusVisibilityTier {
+  let resolved: NexusVisibilityTier = tierForSourceTag(sourceTag);
+  if (
+    node.visibilityTier &&
+    (NEXUS_VISIBILITY_TIERS as readonly string[]).includes(node.visibilityTier)
+  ) {
+    resolved = moreRestrictiveTier(resolved, node.visibilityTier);
+  }
+  const meta = node.metadata ?? {};
+  const metaTier = parseMetadataVisibilityTier(meta);
+  if (metaTier) {
+    resolved = moreRestrictiveTier(resolved, metaTier);
+  }
+  return resolved;
+}
+
+function safeParseMetadataJson(metadataJson: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(metadataJson) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    // Fall through to empty metadata object for malformed legacy rows
+  }
+  return {};
+}
+
 function metadataHasForbiddenKey(
   metadataJson: string,
   forbiddenSet: ReadonlySet<ConfidentialTagKey>,
@@ -180,19 +358,15 @@ function metadataHasForbiddenKey(
 ): boolean {
   try {
     const parsed = JSON.parse(metadataJson) as Record<string, unknown>;
-    if (
-      typeof parsed.visibility_tier === 'string' &&
-      (NEXUS_VISIBILITY_TIERS as readonly string[]).includes(parsed.visibility_tier) &&
-      !allowedTiers.has(parsed.visibility_tier as NexusVisibilityTier)
-    ) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return false;
+    }
+    const tierVal = parseMetadataVisibilityTier(parsed);
+    if (tierVal && !allowedTiers.has(tierVal)) {
       return true;
     }
-    if (forbiddenSet.size > 0) {
-      for (const key of forbiddenSet) {
-        if (Boolean(parsed[key]) || parsed.confidentiality === key || parsed.sourceTag === key) {
-          return true;
-        }
-      }
+    if (forbiddenSet.size > 0 && matchConfidentialKeyInMetadata(parsed, forbiddenSet) !== null) {
+      return true;
     }
   } catch {
     return false;
@@ -327,14 +501,49 @@ export function extractNexusGraphFromSubgraph(
   for (const entry of subgraph.frames) {
     const f = entry.frame;
     const content = (f.content ?? {}) as Record<string, unknown>;
-    let sourceTag: NexusSourceTag = 'public';
-    for (const k of CONFIDENTIAL_TAG_KEYS) {
-      if (Boolean(content[k])) {
-        sourceTag = k;
-        break;
-      }
+    const nodeId = buildFrameNodeId(subgraph.domainId, f.id);
+
+    // Isolate unprefixed `content.authorOnlyNotes` (string or string[]) into
+    // `spoiler_author_only` child nodes matching `workspaceIngest.ts`.
+    const isIsolatableAuthorNotes =
+      typeof content.authorOnlyNotes === 'string' || Array.isArray(content.authorOnlyNotes);
+    const rawAuthorNotes = isIsolatableAuthorNotes
+      ? extractAuthorOnlyNotes(content.authorOnlyNotes)
+      : [];
+
+    const parentContentRaw: Record<string, unknown> = { ...content };
+    if (isIsolatableAuthorNotes) {
+      delete parentContentRaw.authorOnlyNotes;
     }
-    const nodeId = `${subgraph.domainId}:${subgraph.projectId}:${f.id}`;
+
+    const rawFrameTier =
+      content.visibility_tier ??
+      content.visibilityTier ??
+      f.visibility_tier ??
+      f.visibilityTier;
+    const parsedFrameTier: NexusVisibilityTier | undefined =
+      typeof rawFrameTier === 'string' &&
+      (NEXUS_VISIBILITY_TIERS as readonly string[]).includes(rawFrameTier)
+        ? (rawFrameTier as NexusVisibilityTier)
+        : undefined;
+
+    const remainingConfidentialTag = matchConfidentialKeyInMetadata(
+      parentContentRaw,
+      CONFIDENTIAL_TAG_KEYS,
+    );
+    const isParentRestricted =
+      remainingConfidentialTag !== null ||
+      parsedFrameTier === 'spoiler_author_only' ||
+      parsedFrameTier === 'nda_confidential';
+
+    // Strip all confidential keys before serializing `bodyText` and `metadata`
+    // for non-restricted (`public_safe` / `internal_production`) parent frames.
+    const parentContentForSerialization = (
+      isParentRestricted
+        ? parentContentRaw
+        : stripConfidentialKeys(parentContentRaw)
+    ) as Record<string, unknown>;
+
     nodes.push({
       nodeId,
       domain: subgraph.domainId,
@@ -342,74 +551,124 @@ export function extractNexusGraphFromSubgraph(
       entityKind: f.type,
       title: f.title,
       summary: f.summary,
-      bodyText: JSON.stringify(content),
-      sourceTag,
+      bodyText: JSON.stringify(parentContentForSerialization),
+      ...(parsedFrameTier ? { visibilityTier: parsedFrameTier } : {}),
       metadata: {
         frameId: f.id,
-        ...content,
+        ...parentContentForSerialization,
       },
     });
 
+    rawAuthorNotes.forEach((noteText, nIdx) => {
+      const noteId = buildAuthorNoteNodeId(subgraph.domainId, f.id, nIdx);
+      nodes.push({
+        nodeId: noteId,
+        domain: subgraph.domainId,
+        projectId: subgraph.projectId,
+        entityKind: 'author_only_note',
+        title: `${f.title} — Author Secret Note`,
+        summary: noteText,
+        bodyText: noteText,
+        visibilityTier: 'spoiler_author_only',
+        sourceTag: 'rpg:authorOnlyNotes',
+        metadata: {
+          parentFrameId: f.id,
+          authorOnlyNotes: noteText,
+        },
+      });
+      edges.push({
+        edgeId: buildAuthorNoteEdgeId(noteId),
+        predicate: 'CONTINUITY_DEPENDS_ON',
+        fromNodeId: noteId,
+        toNodeId: nodeId,
+      });
+    });
+
     if (typeof content.zoneId === 'string' && content.zoneId.trim().length > 0) {
-      const zoneNodeId = `world-forge:${subgraph.projectId}:zone:${content.zoneId.trim()}`;
-      if (!nodes.some(n => n.nodeId === zoneNodeId)) {
-        nodes.push({
-          nodeId: zoneNodeId,
-          domain: 'world-forge',
-          projectId: subgraph.projectId,
-          entityKind: 'zone',
-          title: `Zone ${content.zoneId.trim()}`,
-          summary: `Spatial World Forge zone ${content.zoneId.trim()}.`,
-          sourceTag: 'public',
-          visibilityTier: 'public_safe',
-          metadata: { zoneId: content.zoneId.trim() },
+      const zoneKey = normalizeWorldForgeZoneKey(content.zoneId);
+      if (zoneKey.length > 0) {
+        const zoneNodeId = buildWorldForgeZoneNodeId(zoneKey);
+        if (!nodes.some(n => n.nodeId === zoneNodeId)) {
+          const zoneNode: NexusNodeInput = {
+            nodeId: zoneNodeId,
+            domain: 'world-forge',
+            projectId: subgraph.projectId,
+            entityKind: 'zone',
+            title: `Zone ${zoneKey}`,
+            summary: `Spatial World Forge zone ${zoneKey}.`,
+            visibilityTier: 'public_safe',
+            metadata: { zoneId: zoneKey },
+          };
+          SYNTHETIC_ZONE_STUBS.add(zoneNode);
+          nodes.push(zoneNode);
+        }
+        edges.push({
+          edgeId: buildZoneAnchorEdgeId(nodeId, zoneKey),
+          predicate: 'ANCHORS_BEAT_IN_ZONE',
+          fromNodeId: nodeId,
+          toNodeId: zoneNodeId,
         });
       }
-      edges.push({
-        edgeId: `edge-zone-${f.id}-${content.zoneId.trim()}`,
-        predicate: 'ANCHORS_BEAT_IN_ZONE',
-        fromNodeId: nodeId,
-        toNodeId: zoneNodeId,
-      });
+    }
+
+    const frameCanonIds = Array.isArray(content.governedByCanon) ? content.governedByCanon : [];
+    for (const cid of frameCanonIds) {
+      if (typeof cid !== 'string' || !cid.trim()) continue;
+      const ruleNodeId = buildCanonRuleNodeId(cid);
+      const edgeId = buildCanonRuleEdgeId(nodeId, cid);
+      if (!edges.some(e => e.edgeId === edgeId)) {
+        edges.push({
+          edgeId,
+          predicate: 'GOVERNED_BY_CANON_RULE',
+          fromNodeId: nodeId,
+          toNodeId: ruleNodeId,
+        });
+      }
     }
   }
 
   for (const c of subgraph.connections) {
     edges.push({
-      edgeId: `${subgraph.domainId}:${subgraph.projectId}:conn:${c.id}`,
+      edgeId: buildConnectionEdgeId(subgraph.domainId, c.id),
       predicate: 'CONTINUITY_DEPENDS_ON',
-      fromNodeId: `${subgraph.domainId}:${subgraph.projectId}:${c.fromFrameId}`,
-      toNodeId: `${subgraph.domainId}:${subgraph.projectId}:${c.toFrameId}`,
+      fromNodeId: buildFrameNodeId(subgraph.domainId, c.fromFrameId),
+      toNodeId: buildFrameNodeId(subgraph.domainId, c.toFrameId),
       metadata: { connectionType: c.type, label: c.label ?? '' },
     });
   }
 
   if (canonBundle) {
     for (const rule of canonBundle.rules) {
-      const ruleNodeId = `canon:${canonBundle.canonId}:${rule.ruleId}`;
-      nodes.push({
-        nodeId: ruleNodeId,
-        domain: 'canon',
-        projectId: subgraph.projectId,
-        entityKind: `canon_rule_${rule.polarity}`,
-        title: `${rule.ruleId} (${rule.dimension})`,
-        summary: rule.statement,
-        bodyText: rule.statement,
-        sourceTag: 'public',
-        visibilityTier: 'public_safe',
-        metadata: {
-          canonId: canonBundle.canonId,
-          dimension: rule.dimension,
-          polarity: rule.polarity,
-        },
-      });
-      for (const entry of subgraph.frames) {
-        edges.push({
-          edgeId: `edge-canon-${rule.ruleId}-${entry.frame.id}`,
-          predicate: 'GOVERNED_BY_CANON_RULE',
-          fromNodeId: `${subgraph.domainId}:${subgraph.projectId}:${entry.frame.id}`,
-          toNodeId: ruleNodeId,
+      const ruleNodeId = buildCanonRuleNodeId(rule.ruleId);
+      if (!nodes.some(n => n.nodeId === ruleNodeId)) {
+        nodes.push({
+          nodeId: ruleNodeId,
+          domain: 'canon',
+          projectId: subgraph.projectId,
+          entityKind: `canon_rule_${rule.polarity}`,
+          title: `${rule.ruleId} (${rule.dimension})`,
+          summary: rule.statement,
+          bodyText: rule.statement,
+          visibilityTier: 'public_safe',
+          metadata: {
+            canonId: canonBundle.canonId,
+            ruleId: rule.ruleId,
+            dimension: rule.dimension,
+            polarity: rule.polarity,
+          },
         });
+      }
+      for (const entry of subgraph.frames) {
+        const frameNodeId = buildFrameNodeId(subgraph.domainId, entry.frame.id);
+        const edgeId = buildCanonRuleEdgeId(frameNodeId, rule.ruleId);
+        if (!edges.some(e => e.edgeId === edgeId)) {
+          edges.push({
+            edgeId,
+            predicate: 'GOVERNED_BY_CANON_RULE',
+            fromNodeId: frameNodeId,
+            toNodeId: ruleNodeId,
+          });
+        }
       }
     }
   }
@@ -730,11 +989,24 @@ export async function ingestIntoNexus(params: {
     ? extractNexusGraphFromSubgraph(params.subgraph, params.canonBundle)
     : { nodes: [], edges: [] };
 
-  const allNodes: NexusNodeInput[] = [
-    ...wsDecomp.nodes,
-    ...extracted.nodes,
-    ...(params.nodes ?? []),
-  ];
+  const mergedNodeMap = new Map<string, NexusNodeInput>();
+  const addMergedNode = (node: NexusNodeInput): void => {
+    const existing = mergedNodeMap.get(node.nodeId);
+    if (!existing) {
+      mergedNodeMap.set(node.nodeId, node);
+      return;
+    }
+    // Preserve richer World Forge / explicit nodes over synthetic zone stubs.
+    if (SYNTHETIC_ZONE_STUBS.has(node) && !SYNTHETIC_ZONE_STUBS.has(existing)) {
+      return;
+    }
+    mergedNodeMap.set(node.nodeId, node);
+  };
+  for (const n of wsDecomp.nodes) addMergedNode(n);
+  for (const n of extracted.nodes) addMergedNode(n);
+  for (const n of params.nodes ?? []) addMergedNode(n);
+
+  const allNodes: NexusNodeInput[] = [...mergedNodeMap.values()];
   const allEdges: NexusEdgeInput[] = [
     ...wsDecomp.edges,
     ...extracted.edges,
@@ -772,10 +1044,11 @@ export async function ingestIntoNexus(params: {
       metadata,
       metadataJson,
       contentSha256,
+      isSyntheticZoneStub: SYNTHETIC_ZONE_STUBS.has(n),
     };
   });
 
-  const normalizedEdges = allEdges.map((e, idx) => {
+  const rawNormalizedEdges = allEdges.map((e, idx) => {
     if (!(NEXUS_EDGE_PREDICATES as readonly string[]).includes(e.predicate)) {
       throw new Error(`Invalid Nexus edge predicate "${String(e.predicate)}".`);
     }
@@ -788,6 +1061,11 @@ export async function ingestIntoNexus(params: {
       metadataJson: JSON.stringify(e.metadata ?? {}),
     };
   });
+  const dedupedEdgesMap = new Map<string, (typeof rawNormalizedEdges)[number]>();
+  for (const e of rawNormalizedEdges) {
+    dedupedEdgesMap.set(e.edgeId, e);
+  }
+  const normalizedEdges = [...dedupedEdgesMap.values()];
 
   const advisories: string[] = [];
   let embedderId = 'none';
@@ -882,9 +1160,11 @@ export async function ingestIntoNexus(params: {
   const { dbPath } = params.sandbox.resolveNexusDbPath('write');
   const db = openHardenedSqlite(dbPath, false);
   let contradictions: NexusContradiction[] = [];
+  let persistedVectors = 0;
   try {
     db.exec('BEGIN IMMEDIATE;');
     try {
+      const existsNodeStmt = db.prepare('SELECT 1 FROM nexus_nodes WHERE node_id = ?');
       const upsertNode = db.prepare(`
         INSERT INTO nexus_nodes (
           node_id, domain, project_id, entity_kind, title, summary, body_text,
@@ -916,6 +1196,9 @@ export async function ingestIntoNexus(params: {
       `);
 
       normalizedNodes.forEach((n, idx) => {
+        if (n.isSyntheticZoneStub && existsNodeStmt.get(n.nodeId)) {
+          return;
+        }
         upsertNode.run(
           n.nodeId,
           n.domain,
@@ -939,6 +1222,7 @@ export async function ingestIntoNexus(params: {
             NEXUS_VECTOR_DIM,
             vectorToUint8Blob(vectors[idx]),
           );
+          persistedVectors += 1;
         }
       });
 
@@ -1022,7 +1306,7 @@ export async function ingestIntoNexus(params: {
       title: r.title,
       sourceTag: r.source_tag,
       visibilityTier: r.visibility_tier,
-      metadata: JSON.parse(r.metadata_json) as Record<string, unknown>,
+      metadata: safeParseMetadataJson(r.metadata_json),
     }));
 
     const allStoredEdges = (
@@ -1079,7 +1363,7 @@ export async function ingestIntoNexus(params: {
     receipt,
     ingestedNodes: normalizedNodes.length,
     ingestedEdges: normalizedEdges.length,
-    embeddedVectors: vectors ? vectors.length : 0,
+    embeddedVectors: persistedVectors,
     dbSizeBytes,
     contradictions,
     advisories,
@@ -1375,7 +1659,7 @@ export async function queryNexus(params: {
         title: n.title,
         sourceTag: n.source_tag,
         visibilityTier: n.visibility_tier,
-        metadata: JSON.parse(n.metadata_json) as Record<string, unknown>,
+        metadata: safeParseMetadataJson(n.metadata_json),
       })),
       allEdges.map(e => ({
         edgeId: e.edge_id,

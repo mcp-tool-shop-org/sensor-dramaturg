@@ -30,6 +30,25 @@ import type {
 } from './contracts.js';
 import { NEXUS_VISIBILITY_TIERS } from './contracts.js';
 import {
+  buildAuthorNoteEdgeId,
+  buildAuthorNoteNodeId,
+  buildCanonRuleEdgeId,
+  buildCanonRuleNodeId,
+  buildClaimAnchorNodeId,
+  buildConnectionEdgeId,
+  buildFrameNodeId,
+  buildStateAnchorNodeId,
+  buildVfxSubnodeEdgeId,
+  buildVfxSubnodeId,
+  buildWorldForgeDistrictNodeId,
+  buildWorldForgeEntityNodeId,
+  buildWorldForgeGateNodeId,
+  buildWorldForgeItemNodeId,
+  buildWorldForgeLandmarkNodeId,
+  buildWorldForgeZoneNodeId,
+  buildZoneAnchorEdgeId,
+} from './ids.js';
+import {
   canonicalizeSortedJson,
   compareUtf8Bytewise,
   computeArtifactMerkleRoot,
@@ -73,23 +92,6 @@ function mapVisibilityToSourceTag(
     return 'cinematic:unreleasedSpoiler';
   }
   return 'public';
-}
-
-function domainPrefix(domain: NexusDomain): string {
-  switch (domain) {
-    case 'rpg':
-      return 'rpg';
-    case 'screenplay':
-      return 'scr';
-    case 'cinematic':
-      return 'cin';
-    case 'marketing':
-      return 'mkt';
-    case 'world-forge':
-      return 'wf';
-    case 'canon':
-      return 'canon';
-  }
 }
 
 function parseStateAssignment(expr: string): { key: string; value: string } | null {
@@ -177,7 +179,6 @@ export function decomposeWorkspaceArtifacts(
             : rawDomain === 'marketing' || rawDomain.includes('marketing')
               ? 'marketing'
               : 'rpg';
-      const prefix = domainPrefix(domain);
       const proj = parsed.project as Record<string, unknown>;
       const projectId = String(proj.id ?? 'project');
       const boardsList: Array<Record<string, unknown>> =
@@ -210,7 +211,7 @@ export function decomposeWorkspaceArtifacts(
           content.visibility_tier ?? frame.visibility_tier,
           defaultTier,
         );
-        const nodeId = `${prefix}:${fid}`;
+        const nodeId = buildFrameNodeId(domain, fid);
 
         // Build clean searchable prose bodyText + lean metadata (avoiding 3x JSON duplication in SQLite + FTS5)
         const proseParts: string[] = [];
@@ -287,7 +288,7 @@ export function decomposeWorkspaceArtifacts(
                   .map(x => x.trim())
               : [];
         rawAuthorNotes.forEach((noteText, nIdx) => {
-          const noteId = `${prefix}:${fid}:note_${nIdx}`;
+          const noteId = buildAuthorNoteNodeId(domain, fid, nIdx);
           upsertNode({
             nodeId: noteId,
             domain,
@@ -304,7 +305,7 @@ export function decomposeWorkspaceArtifacts(
             },
           });
           edges.push({
-            edgeId: `edge-subnote-${noteId}`,
+            edgeId: buildAuthorNoteEdgeId(noteId),
             predicate: 'CONTINUITY_DEPENDS_ON',
             fromNodeId: noteId,
             toNodeId: nodeId,
@@ -339,7 +340,7 @@ export function decomposeWorkspaceArtifacts(
         }
         vfxItems.forEach((vfx, vIdx) => {
           if (vfx.nda) {
-            const vfxNodeId = `${prefix}:${fid}:vfx_${vIdx}`;
+            const vfxNodeId = buildVfxSubnodeId(domain, fid, vIdx);
             upsertNode({
               nodeId: vfxNodeId,
               domain,
@@ -357,7 +358,7 @@ export function decomposeWorkspaceArtifacts(
               },
             });
             edges.push({
-              edgeId: `edge-vfx-${vfxNodeId}`,
+              edgeId: buildVfxSubnodeEdgeId(vfxNodeId),
               predicate: 'CONTINUITY_DEPENDS_ON',
               fromNodeId: nodeId,
               toNodeId: vfxNodeId,
@@ -367,10 +368,9 @@ export function decomposeWorkspaceArtifacts(
 
         // Zone link (`zoneId`)
         if (typeof content.zoneId === 'string' && content.zoneId.trim().length > 0) {
-          const zKey = content.zoneId.trim().replace(/^wf:zone:/, '').replace(/^zone:/, '');
-          const wfZoneNodeId = `wf:zone:${zKey}`;
+          const wfZoneNodeId = buildWorldForgeZoneNodeId(content.zoneId);
           edges.push({
-            edgeId: `edge-zone-${nodeId}-${zKey}`,
+            edgeId: buildZoneAnchorEdgeId(nodeId, content.zoneId),
             predicate: 'ANCHORS_BEAT_IN_ZONE',
             fromNodeId: nodeId,
             toNodeId: wfZoneNodeId,
@@ -395,7 +395,7 @@ export function decomposeWorkspaceArtifacts(
           });
           if (content.materializeStateAnchors !== false) {
             const isProp = kv.key.startsWith('prop:');
-            const anchorId = `state:${kv.key}`;
+            const anchorId = buildStateAnchorNodeId(kv.key);
             ensureAnchorNode(
               anchorId,
               isProp ? 'prop_anchor' : 'state_anchor',
@@ -431,7 +431,7 @@ export function decomposeWorkspaceArtifacts(
           });
           if (content.materializeStateAnchors !== false) {
             const isProp = kv.key.startsWith('prop:');
-            const anchorId = `state:${kv.key}`;
+            const anchorId = buildStateAnchorNodeId(kv.key);
             ensureAnchorNode(
               anchorId,
               isProp ? 'prop_anchor' : 'state_anchor',
@@ -454,7 +454,7 @@ export function decomposeWorkspaceArtifacts(
         for (const rawEnt of depicts) {
           if (typeof rawEnt !== 'string' || !rawEnt.trim()) continue;
           const entId = rawEnt.trim();
-          const targetId = entId.startsWith('wf:') ? entId : `wf:entity:${entId.replace(/^npc:/, '')}`;
+          const targetId = buildWorldForgeEntityNodeId(entId);
           edges.push({
             edgeId: `edge-depicts-${nodeId}-${targetId}`,
             predicate: 'depicts_entity',
@@ -487,7 +487,7 @@ export function decomposeWorkspaceArtifacts(
             edgeId: `edge-prop-${nodeId}-${propSlug}`,
             predicate: 'depicts_entity',
             fromNodeId: nodeId,
-            toNodeId: `wf:item:${propSlug}`,
+            toNodeId: buildWorldForgeItemNodeId(rawProp),
           });
         }
 
@@ -507,9 +507,9 @@ export function decomposeWorkspaceArtifacts(
         const canonIds = Array.isArray(content.governedByCanon) ? content.governedByCanon : [];
         for (const cid of canonIds) {
           if (typeof cid !== 'string' || !cid.trim()) continue;
-          const ruleTarget = cid.trim().startsWith('canon:') ? cid.trim() : `canon:${cid.trim()}`;
+          const ruleTarget = buildCanonRuleNodeId(cid);
           edges.push({
-            edgeId: `edge-canon-${nodeId}-${cid.trim()}`,
+            edgeId: buildCanonRuleEdgeId(nodeId, cid),
             predicate: 'governed_by_canon',
             fromNodeId: nodeId,
             toNodeId: ruleTarget,
@@ -518,7 +518,7 @@ export function decomposeWorkspaceArtifacts(
 
         // Marketing claims & evidence anchors (`claimId`, `evidenceLockId`, `referencesVisualBeat`)
         if (typeof content.claimId === 'string' && content.claimId.trim().length > 0) {
-          const claimId = `claim:${content.claimId.trim()}`;
+          const claimId = buildClaimAnchorNodeId(content.claimId);
           const hasProof =
             typeof content.evidenceLockSha256 === 'string' &&
             content.evidenceLockSha256.trim().length > 0;
@@ -563,10 +563,10 @@ export function decomposeWorkspaceArtifacts(
         const toId = String(conn.toFrameId ?? '');
         if (!cid || !fromId || !toId) continue;
         edges.push({
-          edgeId: `${prefix}:conn:${cid}`,
+          edgeId: buildConnectionEdgeId(domain, cid),
           predicate: 'CONTINUITY_DEPENDS_ON',
-          fromNodeId: `${prefix}:${fromId}`,
-          toNodeId: `${prefix}:${toId}`,
+          fromNodeId: buildFrameNodeId(domain, fromId),
+          toNodeId: buildFrameNodeId(domain, toId),
           metadata: { type: String(conn.type ?? 'sequence') },
         });
       }
@@ -598,7 +598,7 @@ export function decomposeWorkspaceArtifacts(
       for (const z of zones) {
         const zid = String(z.id ?? '');
         if (!zid) continue;
-        const wfNodeId = `wf:zone:${zid}`;
+        const wfNodeId = buildWorldForgeZoneNodeId(zid);
         const zTier = parseVisibilityTier(z.visibility_tier, 'public_safe');
         upsertNode({
           nodeId: wfNodeId,
@@ -624,7 +624,7 @@ export function decomposeWorkspaceArtifacts(
             stateValue: kv.value,
           });
           const anchorId = ensureAnchorNode(
-            `state:${kv.key}`,
+            buildStateAnchorNodeId(kv.key),
             'state_anchor',
             `State Anchor ${kv.key}`,
             `Spatial entry prerequisite ${kv.key}.`,
@@ -644,7 +644,7 @@ export function decomposeWorkspaceArtifacts(
         if (!did) continue;
         const dTier = parseVisibilityTier(d.visibility_tier, 'public_safe');
         upsertNode({
-          nodeId: `wf:district:${did}`,
+          nodeId: buildWorldForgeDistrictNodeId(did),
           domain: 'world-forge',
           projectId,
           entityKind: 'district',
@@ -662,7 +662,7 @@ export function decomposeWorkspaceArtifacts(
         if (!lid) continue;
         const lTier = parseVisibilityTier(lm.visibility_tier, 'public_safe');
         upsertNode({
-          nodeId: `wf:landmark:${lid}`,
+          nodeId: buildWorldForgeLandmarkNodeId(lid),
           domain: 'world-forge',
           projectId,
           entityKind: 'landmark',
@@ -680,7 +680,7 @@ export function decomposeWorkspaceArtifacts(
         if (!eid) continue;
         const eTier = parseVisibilityTier(ent.visibility_tier, 'internal_production');
         upsertNode({
-          nodeId: `wf:entity:${eid}`,
+          nodeId: buildWorldForgeEntityNodeId(eid),
           domain: 'world-forge',
           projectId,
           entityKind: String(ent.role ?? 'npc'),
@@ -698,7 +698,7 @@ export function decomposeWorkspaceArtifacts(
         if (!iid) continue;
         const iTier = parseVisibilityTier(item.visibility_tier, 'public_safe');
         upsertNode({
-          nodeId: `wf:item:${iid}`,
+          nodeId: buildWorldForgeItemNodeId(iid),
           domain: 'world-forge',
           projectId,
           entityKind: 'item',
@@ -715,7 +715,7 @@ export function decomposeWorkspaceArtifacts(
         const gid = String(gate.gateId ?? gate.id ?? '');
         if (!gid) continue;
         const gTier = parseVisibilityTier(gate.visibility_tier, 'internal_production');
-        const gNodeId = `wf:gate:${gid}`;
+        const gNodeId = buildWorldForgeGateNodeId(gid);
         upsertNode({
           nodeId: gNodeId,
           domain: 'world-forge',
@@ -738,7 +738,7 @@ export function decomposeWorkspaceArtifacts(
               stateValue: kv.value,
             });
             const anchorId = ensureAnchorNode(
-              `state:${kv.key}`,
+              buildStateAnchorNodeId(kv.key),
               'state_anchor',
               `State Anchor ${kv.key}`,
               `Gate prerequisite ${kv.key}.`,
@@ -768,7 +768,7 @@ export function decomposeWorkspaceArtifacts(
         const statement = String(r.statement ?? '');
         const title = String(r.title ?? `${rid} (${polarity})`);
         upsertNode({
-          nodeId: `canon:${rid}`,
+          nodeId: buildCanonRuleNodeId(rid),
           domain: 'canon',
           projectId,
           entityKind: `canon_${polarity}`,
