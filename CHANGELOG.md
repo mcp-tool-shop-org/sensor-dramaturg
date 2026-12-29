@@ -4,6 +4,21 @@ All notable changes to `@mcptoolshop/sensor-dramaturg` are documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-29
+
+### Nexus Canonical IDs & Spoiler Seawall, Stdio Lifecycle & Server Contracts, Deterministic Test & CI Hardening
+
+- **Unified Nexus Canonical IDs & Subgraph Spoiler Seawall (`#26`):**
+  - Added shared canonical ID builders in `src/nexus/ids.ts` and routed both `src/nexus/store.ts` and `src/nexus/workspaceIngest.ts` through them so World Forge zones (`wf:zone:<zoneId>`), Taste Engine canon rules (`canon:<ruleId>`), and frame/subnode vertices deduplicate cleanly across mixed ingestion orders without letting synthetic stubs overwrite richer `.wfproject.json` records.
+  - Closed the subgraph spoiler bypass by isolating unprefixed `authorOnlyNotes` into `spoiler_author_only` child nodes (`sourceTag: 'rpg:authorOnlyNotes'`), stripping confidential keys from non-restricted parent vertices, enforcing monotonic visibility-tier promotion so explicit `'public'` / `'public_safe'` metadata never downgrades restricted nodes, and blocking forbidden metadata keys at query time (`src/nexus.spoiler-seawall.test.ts`).
+- **CLI Write-Permission Fallback, Idempotent Stdio Teardown, Guarded `mode_get` & Shared Zod Contracts (`#21`):**
+  - Preserved `SENSOR_DRAMATURG_ALLOW_WRITE=true` when `--allow-write` is omitted (`src/cli.ts`), aligned `dramaturg_status` unconfigured fallback, synced `annotations.openWorldHint` across all 7 cloud tools inside `dramaturg_mode_set` with a single `notifications/tools/list_changed`, and wrapped `dramaturg_mode_get` in `try/catch` (`src/server.ts`).
+  - Added idempotent stdio EOF / `transport.onclose` / `SIGINT` / `SIGTERM` lifecycle teardown invoking `shutdownColabIfOwned()` and `server.close()` cleanly without stdout corruption.
+  - Derived `InspectedSubgraphInput` and sub-types from shared Zod schemas in `src/contracts/boundary.ts`, eliminating all `as unknown as` double-casts in `src/server.ts` (`src/cli-server-contracts.test.ts`).
+- **Deterministic Test Mechanics, VEX Packaging & Site CI Hardening (`#20`):**
+  - Removed in-test `tsc` builds, replaced hardcoded loopback ports and flaky wall-clock timing checks with ephemeral `127.0.0.1:0` sockets and deterministic structural assertions across `src/v020.test.ts`, `src/dramaturg.test.ts`, and `dogfood/saltglass/saltglass.dogfood.test.ts`, and passed the full 100k SSML input into `validateSsmlLiteLinear`.
+  - Packed `vex/openvex.json` into the published npm tarball (`"files"`), added `/site` to `.github/dependabot.yml`, expanded `.github/workflows/pages.yml` probes and `pa11y` checks to cover all 7 handbook routes, and pinned transitive `domutils`/`postcss-selector-parser`/`css-what` overrides in `site/package.json` (`0` high audit advisories).
+
 ## [0.3.0] - 2026-12-17
 
 ### Project Saltglass Multi-Vertical Dogfood Hardening — Direct Workspace Ingestion, Binary Merkle Receipts, 6-Stage Homoglyph Normalizer, Pre-BWS Veto Diagnostics & Dual-Engine 18/18 Roster
