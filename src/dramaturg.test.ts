@@ -234,7 +234,7 @@ describe('@mcptoolshop/sensor-dramaturg core & MCP suite', () => {
       noiseW: 0.12, // clamped to 0.40
       pitchSemitones: -3,
     });
-    expect(english.schemaVersion).toBe('2.0');
+    expect(english.schemaVersion).toBe('comedic-voice-directive/v2');
     expect(english.prosody.kokoroSpeed).toBe(1.25);
     expect(english.prosody.vitsLengthScale).toBe(0.8);
     expect(english.prosody.vitsNoiseScale).toBe(0.78);

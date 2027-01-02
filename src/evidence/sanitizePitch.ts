@@ -188,7 +188,24 @@ export function sanitizeVariantOperationsAndCitations(
         validOps.push(op);
         break;
       }
-      case 'update_connection':
+      case 'update_connection': {
+        if (!liveConns.has(op.connectionId)) {
+          strippedIds.push(op.connectionId);
+          continue;
+        }
+        if (existing.allExistingConnectionIds.has(op.connectionId)) {
+          touchedExistingConns.push(op.connectionId);
+        }
+        validOps.push({
+          op: 'update_connection',
+          connectionId: op.connectionId,
+          ...(op.fromFrameId !== undefined ? { fromFrameId: op.fromFrameId } : {}),
+          ...(op.toFrameId !== undefined ? { toFrameId: op.toFrameId } : {}),
+          ...(op.type !== undefined ? { type: op.type } : {}),
+          ...(typeof op.label === 'string' ? { label: op.label } : {}),
+        });
+        break;
+      }
       case 'remove_connection': {
         if (!liveConns.has(op.connectionId)) {
           strippedIds.push(op.connectionId);
@@ -197,7 +214,7 @@ export function sanitizeVariantOperationsAndCitations(
         if (existing.allExistingConnectionIds.has(op.connectionId)) {
           touchedExistingConns.push(op.connectionId);
         }
-        if (op.op === 'remove_connection') liveConns.delete(op.connectionId);
+        liveConns.delete(op.connectionId);
         validOps.push(op);
         break;
       }

@@ -105,6 +105,7 @@ export const InspectedSubgraphSchema = z.object({
   projectId: z.string().min(1),
   domainId: DramaturgDomainSchema,
   canonicalBoardDigest: z.string().min(1),
+  baseUpdatedAt: z.string().min(1).optional(),
   subgraphDigest: z.string().optional(),
   focusFrameIds: z.array(z.string()),
   frames: z.array(AnnotatedSubgraphFrameSchema),
@@ -168,7 +169,7 @@ export type DramaturgPatchOperation =
       readonly fromFrameId?: string;
       readonly toFrameId?: string;
       readonly type?: string;
-      readonly label?: string | null;
+      readonly label?: string;
     }
   | { readonly op: 'remove_connection'; readonly connectionId: string }
   | {
@@ -194,6 +195,7 @@ export interface DramaturgPatchProposalEnvelope {
   readonly domain: DramaturgDomain;
   readonly projectId: string;
   readonly basePackDigest: string;
+  readonly baseUpdatedAt: string;
   readonly createdAt: string;
   readonly authorNote: string;
   readonly variants: readonly DramaturgPatchVariant[];

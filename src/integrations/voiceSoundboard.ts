@@ -23,14 +23,24 @@
 
 import {
   APPROVED_VOICE_IDS,
+  COMEDIC_VOICE_DIRECTIVE_SCHEMA,
+  EMOTION_NAMES,
   MOOD_ACOUSTIC_PROFILES,
   MOOD_TO_KOKORO_VOICE,
+  MUSICAL_VOICE_DIRECTIVE_SCHEMA,
   SHIP_LIMITS,
   isApprovedVoice,
   isMandarinTonalVoice,
   parseEmotionSpans,
   parseSfxTags,
   parseSsmlLite,
+  type ComedicVoiceDirective as CoreComedicVoiceDirective,
+  type Emotion as CoreSoundboardEmotion,
+  type HumorMood as CoreHumorMood,
+  type JazzVocalArchetype,
+  type MusicalVoiceDirective as CoreMusicalVoiceDirective,
+  type PocketGridContext,
+  type ProsodyEnvelope,
 } from '@mcptoolshop/voice-soundboard-core';
 import type {
   DramaturgDomain,
@@ -42,9 +52,9 @@ import type {
 import { DRAMATURG_PERSONAS } from '../personas/profiles.js';
 import { clampSingleLineC2, stripInvisibleAndControls } from '../safety.js';
 
-export type SoundboardEmotion =
-  | 'neutral'
-  | 'joy'
+export type SoundboardEmotion = CoreSoundboardEmotion;
+
+export type LegacySoundboardEmotion =
   | 'sadness'
   | 'anger'
   | 'fear'
@@ -52,13 +62,47 @@ export type SoundboardEmotion =
   | 'disgust'
   | 'contempt';
 
-export type SoundboardHumorMood =
-  | 'dry'
-  | 'roast'
-  | 'chaotic'
-  | 'cheeky'
-  | 'cynic'
-  | 'zoomer';
+const LEGACY_EMOTION_MAP: Readonly<Record<LegacySoundboardEmotion, SoundboardEmotion>> =
+  Object.freeze({
+    fear: 'urgent',
+    anger: 'exasperated',
+    sadness: 'whisper',
+    surprise: 'manic',
+    disgust: 'deadpan',
+    contempt: 'sarcastic',
+  });
+
+/** Map any emotion tag (including legacy 6-tag aliases) onto a valid `EMOTION_MAP` key. */
+export function normalizeSoundboardEmotion(raw: string): SoundboardEmotion {
+  const lower = raw.trim().toLowerCase();
+  if (EMOTION_NAMES.has(lower)) {
+    return lower as SoundboardEmotion;
+  }
+  if (lower in LEGACY_EMOTION_MAP) {
+    return LEGACY_EMOTION_MAP[lower as LegacySoundboardEmotion];
+  }
+  return 'neutral';
+}
+
+export type SoundboardHumorMood = CoreHumorMood;
+
+function defaultMoodForEmotion(emotion: SoundboardEmotion): SoundboardHumorMood {
+  switch (emotion) {
+    case 'joy':
+    case 'friendly':
+      return 'cheeky';
+    case 'sarcastic':
+    case 'smug':
+      return 'roast';
+    case 'urgent':
+    case 'manic':
+      return 'chaotic';
+    case 'exasperated':
+      return 'cynic';
+    default:
+      return 'dry';
+  }
+}
 
 export type SoundboardSfxTag =
   | '[ding]'
@@ -68,14 +112,16 @@ export type SoundboardSfxTag =
   | '[pop]'
   | '[click]';
 
-export interface ComedicVoiceDirectiveV2 {
-  readonly schemaVersion: '2.0';
+export interface ComedicVoiceDirectiveV2 extends CoreComedicVoiceDirective {
+  readonly schemaVersion: typeof COMEDIC_VOICE_DIRECTIVE_SCHEMA;
   readonly speakerId: string;
   readonly kokoroVoiceId: string;
   readonly piperVoiceId: string;
-  readonly mood?: SoundboardHumorMood;
+  readonly mood: SoundboardHumorMood;
   readonly emotion: SoundboardEmotion;
-  readonly prosody: {
+  readonly plainText: string;
+  readonly ssmlLiteText: string;
+  readonly prosody: ProsodyEnvelope & {
     readonly kokoroSpeed: number; // [0.5, 2.0]
     readonly vitsLengthScale: number; // 1 / kokoroSpeed clamped to [0.5, 2.0]
     readonly vitsNoiseScale: number; // [0.35, 0.78]
@@ -90,8 +136,11 @@ export interface ComedicVoiceDirectiveV2 {
   };
 }
 
-export interface MusicalVoiceDirective {
-  readonly schemaVersion: '1.0';
+export interface MusicalVoiceDirective extends CoreMusicalVoiceDirective {
+  readonly schemaVersion: typeof MUSICAL_VOICE_DIRECTIVE_SCHEMA;
+  readonly archetype: JazzVocalArchetype;
+  readonly rawText: string;
+  readonly pocket: PocketGridContext;
   readonly frameId: string;
   readonly tempoBpm: number; // 40..200
   readonly dynamicMarking: 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff';
@@ -345,8 +394,10 @@ export function buildComedicVoiceDirectiveV2(params: {
   readonly speakerId: string;
   readonly kokoroVoiceId: string;
   readonly piperVoiceId: string;
-  readonly emotion: SoundboardEmotion;
+  readonly emotion: SoundboardEmotion | LegacySoundboardEmotion;
   readonly mood?: SoundboardHumorMood;
+  readonly plainText?: string;
+  readonly ssmlLiteText?: string;
   readonly speed?: number;
   readonly lengthScale?: number;
   readonly noiseScale?: number;
@@ -356,6 +407,8 @@ export function buildComedicVoiceDirectiveV2(params: {
   readonly postLinePauseMs?: number;
 }): ComedicVoiceDirectiveV2 {
   const normalizedVoice = normalizeKokoroVoiceId(params.kokoroVoiceId);
+  const normalizedEmotion = normalizeSoundboardEmotion(params.emotion);
+  const mood: SoundboardHumorMood = params.mood ?? defaultMoodForEmotion(normalizedEmotion);
   let kokoroSpeed: number;
   let vitsLengthScale: number;
 
@@ -377,15 +430,42 @@ export function buildComedicVoiceDirectiveV2(params: {
   const pitchSemitones = isTonalMandarin
     ? 0
     : Math.round(clamp(params.pitchSemitones ?? 0, -6, 6));
+  const pitchShiftSemitones = isTonalMandarin
+    ? 0
+    : round3(clamp(pitchSemitones, -4.0, 4.0));
+  const preTurnPauseMs = Math.round(clamp(params.preTurnPauseMs ?? 240, 0, SHIP_LIMITS.maxBreakMs));
+  const postLinePauseMs = Math.round(clamp(params.postLinePauseMs ?? 380, 0, SHIP_LIMITS.maxBreakMs));
+  const sentenceSilenceSec = round3(clamp(postLinePauseMs / 1000, 0, 2.0));
+  const plainText = (params.plainText?.trim() || params.speakerId.trim() || 'line').slice(0, 10_000);
+  const ssmlLiteText = params.ssmlLiteText?.trim() || plainText;
 
   return {
-    schemaVersion: '2.0',
+    schemaVersion: COMEDIC_VOICE_DIRECTIVE_SCHEMA,
     speakerId: params.speakerId,
     kokoroVoiceId: normalizedVoice,
     piperVoiceId: params.piperVoiceId,
-    ...(params.mood ? { mood: params.mood } : {}),
-    emotion: params.emotion,
+    mood,
+    emotion: normalizedEmotion,
+    plainText,
+    ssmlLiteText,
     prosody: {
+      rateMultiplier: kokoroSpeed,
+      punchlineRateMultiplier: 0.92,
+      pitchShiftSemitones,
+      prePunchBeatMs: preTurnPauseMs,
+      engineHints: {
+        kokoro: {
+          voice: normalizedVoice,
+          speed: kokoroSpeed,
+        },
+        piper: {
+          voice: params.piperVoiceId,
+          lengthScale: vitsLengthScale,
+          noiseScale: vitsNoiseScale,
+          noiseW: vitsNoiseW,
+          sentenceSilenceSec,
+        },
+      },
       kokoroSpeed,
       vitsLengthScale,
       vitsNoiseScale,
@@ -394,9 +474,9 @@ export function buildComedicVoiceDirectiveV2(params: {
     },
     timingEnvelope: {
       setupRateMultiplier: 1.04,
-      preTurnPauseMs: Math.round(clamp(params.preTurnPauseMs ?? 240, 0, SHIP_LIMITS.maxBreakMs)),
+      preTurnPauseMs,
       punchlineRateMultiplier: 0.92,
-      postLinePauseMs: Math.round(clamp(params.postLinePauseMs ?? 380, 0, SHIP_LIMITS.maxBreakMs)),
+      postLinePauseMs,
     },
   };
 }
@@ -412,12 +492,12 @@ function inferEmotionFromTextLinear(text: string, frameType: string): Soundboard
   const combined = `${frameType} ${text}`.slice(0, 1024).toLowerCase();
   let cur = '';
   const checkWord = (w: string): SoundboardEmotion | null => {
-    if (FEAR_WORDS.has(w)) return 'fear';
-    if (ANGER_WORDS.has(w)) return 'anger';
-    if (SAD_WORDS.has(w)) return 'sadness';
-    if (SURPRISE_WORDS.has(w)) return 'surprise';
+    if (FEAR_WORDS.has(w)) return 'urgent';
+    if (ANGER_WORDS.has(w)) return 'exasperated';
+    if (SAD_WORDS.has(w)) return 'whisper';
+    if (SURPRISE_WORDS.has(w)) return 'manic';
     if (JOY_WORDS.has(w)) return 'joy';
-    if (CONTEMPT_WORDS.has(w)) return 'contempt';
+    if (CONTEMPT_WORDS.has(w)) return 'sarcastic';
     return null;
   };
   for (let i = 0; i < combined.length; i++) {
@@ -814,6 +894,7 @@ export function generateDramaturgTableRead(
     readonly castOverrides?: Readonly<Record<string, string>>;
     readonly baseTempoBpm?: number;
     readonly energyMultiplier?: number;
+    readonly baseUpdatedAt?: string;
     readonly shotBudgets?: readonly ShotTimingBudgetInput[];
   },
 ): DramaturgTableReadOutput {
@@ -884,24 +965,11 @@ export function generateDramaturgTableRead(
       const emotion = inferEmotionFromTextLinear(turn.line, frame.type);
       const pauseMs = frame.type === 'reveal' || frame.type === 'choice' ? 360 : 220;
       const speed =
-        (emotion === 'fear' || emotion === 'anger' ? 1.08 : emotion === 'sadness' ? 0.92 : 1.0) *
-        energy;
-
-      const voiceDirective = buildComedicVoiceDirectiveV2({
-        speakerId: turn.speaker,
-        kokoroVoiceId: voicePair.kokoroVoiceId,
-        piperVoiceId: voicePair.piperVoiceId,
-        emotion,
-        mood: subgraph.domainId === 'marketing' ? 'dry' : undefined,
-        speed,
-        lengthScale: turn.lengthScale,
-        noiseScale:
-          turn.noiseScale ?? (emotion === 'anger' || emotion === 'joy' ? 0.68 : 0.58),
-        noiseW: turn.noiseW ?? 0.72,
-        pitchSemitones: turn.pitchSemitones ?? voicePair.pitchSemitones,
-        preTurnPauseMs: pauseMs,
-        postLinePauseMs: 360,
-      });
+        (emotion === 'urgent' || emotion === 'exasperated'
+          ? 1.08
+          : emotion === 'whisper'
+            ? 0.92
+            : 1.0) * energy;
 
       const safeXmlText = escapeXmlCharsLinear(turn.line);
       const commaIdx = safeXmlText.lastIndexOf(',');
@@ -917,6 +985,24 @@ export function generateDramaturgTableRead(
           ? `${turn.line.slice(0, rawCommaIdx + 1)} <break time="${pauseMs}ms"/>${turn.line.slice(rawCommaIdx + 1)}`
           : turn.line;
       const annotatedLine = `{${emotion}}${bodyWithBreak}{/${emotion}}`;
+
+      const voiceDirective = buildComedicVoiceDirectiveV2({
+        speakerId: turn.speaker,
+        kokoroVoiceId: voicePair.kokoroVoiceId,
+        piperVoiceId: voicePair.piperVoiceId,
+        emotion,
+        mood: subgraph.domainId === 'marketing' ? 'dry' : undefined,
+        plainText: turn.line,
+        ssmlLiteText: `<speak>${ssmlInner}</speak>`,
+        speed,
+        lengthScale: turn.lengthScale,
+        noiseScale:
+          turn.noiseScale ?? (emotion === 'exasperated' || emotion === 'joy' ? 0.68 : 0.58),
+        noiseW: turn.noiseW ?? 0.72,
+        pitchSemitones: turn.pitchSemitones ?? voicePair.pitchSemitones,
+        preTurnPauseMs: pauseMs,
+        postLinePauseMs: 360,
+      });
 
       const markupCounts = countMarkupMetrics(annotatedLine, ssmlCheck.nodeCount);
       const emotionSpanCount = turn.emotionSpanCountOverride ?? markupCounts.emotionSpans;
@@ -944,10 +1030,35 @@ export function generateDramaturgTableRead(
         : primaryCursorFrames;
 
       const syncOffsetMs = Math.round((startFramesForTurn / fps) * 1000);
+      const tempoBpm = Math.round(clamp(baseTempo * (progress > 0.6 ? 1.08 : 1.0), 40, 200));
+      const archetype: JazzVocalArchetype =
+        cadenceContour === 'resolving_cadence'
+          ? 'midnight_aside'
+          : cadenceContour === 'abrupt_cut'
+            ? 'bandstand_affirm'
+            : cadenceContour === 'sustained_pedal'
+              ? 'bandstand_breath'
+              : 'beat_poet';
+      const kSwing =
+        cadenceContour === 'sustained_pedal'
+          ? 0.0
+          : cadenceContour === 'abrupt_cut'
+            ? 0.5
+            : 0.75;
       const musicalDirective: MusicalVoiceDirective = {
-        schemaVersion: '1.0',
+        schemaVersion: MUSICAL_VOICE_DIRECTIVE_SCHEMA,
+        cueId: `cue_${subgraph.domainId}_${frame.id}_${cues.length}`
+          .replace(/[^a-zA-Z0-9_-]/g, '_')
+          .slice(0, 64),
+        archetype,
+        rawText: turn.line,
+        pocket: {
+          bpm: tempoBpm,
+          timeSignature: [4, 4] as const,
+          kSwing,
+        },
         frameId: frame.id,
-        tempoBpm: Math.round(clamp(baseTempo * (progress > 0.6 ? 1.08 : 1.0), 40, 200)),
+        tempoBpm,
         dynamicMarking,
         cadenceContour,
         motifCueTag: `cue-${subgraph.domainId}-${frame.type}`,
@@ -1158,6 +1269,10 @@ export function generateDramaturgTableRead(
       }
     }
 
+    const createdAt = new Date().toISOString();
+    const baseUpdatedAt =
+      options?.baseUpdatedAt?.trim() || subgraph.baseUpdatedAt?.trim() || createdAt;
+
     pacingPatchProposal = {
       kind: 'storyboard-patch-proposal',
       schemaVersion: 1,
@@ -1165,7 +1280,8 @@ export function generateDramaturgTableRead(
       domain: proposalDomain,
       projectId: subgraph.projectId,
       basePackDigest: subgraph.canonicalBoardDigest,
-      createdAt: new Date().toISOString(),
+      baseUpdatedAt,
+      createdAt,
       authorNote: clampSingleLineC2(
         `Table-read pacing calibration across ${pacingOverruns.length} overrun beat(s).`,
         200,

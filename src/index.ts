@@ -300,6 +300,7 @@ export {
   MAX_BATCH_SFX_SAFE,
   MAX_BATCH_BREAK_MS_SAFE,
   normalizeKokoroVoiceId,
+  normalizeSoundboardEmotion,
   assertSafeSoundboardSidecarUrl,
   validateSsmlLiteLinear,
   partitionCuesIntoShipBatches,
@@ -308,6 +309,7 @@ export {
 } from './integrations/voiceSoundboard.js';
 export type {
   SoundboardEmotion,
+  LegacySoundboardEmotion,
   SoundboardHumorMood,
   SoundboardSfxTag,
   ComedicVoiceDirectiveV2,

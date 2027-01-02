@@ -586,6 +586,7 @@ export async function pitchContrastiveVariants(
     readonly variantCount?: number;
     readonly personaIds?: readonly string[];
     readonly canonBundle?: TasteCanonBundle | null;
+    readonly baseUpdatedAt?: string;
     readonly bwsTupleVotes?: readonly BwsTupleVote[];
     readonly extraCandidateVariants?: ReadonlyArray<{
       readonly variantId: string;
@@ -854,6 +855,9 @@ export async function pitchContrastiveVariants(
     bwsTupleVotes: options.bwsTupleVotes,
   });
   const proposalId = `prop-dramaturg-${subgraph.canonicalBoardDigest.slice(0, 8) || '0000'}-${bws.orderedVariants.length}v`;
+  const createdAt = new Date().toISOString();
+  const baseUpdatedAt =
+    options.baseUpdatedAt?.trim() || subgraph.baseUpdatedAt?.trim() || createdAt;
 
   return {
     canonicalBoardDigest: subgraph.canonicalBoardDigest,
@@ -871,7 +875,8 @@ export async function pitchContrastiveVariants(
       domain: subgraph.domainId,
       projectId: subgraph.projectId,
       basePackDigest: subgraph.canonicalBoardDigest,
-      createdAt: new Date().toISOString(),
+      baseUpdatedAt,
+      createdAt,
       authorNote: clampSingleLineC2(
         `Sensor Dramaturg contrastive pitch (${bws.orderedVariants.map(v => v.personaId).join(', ')}): ${options.goal}`,
         200,
