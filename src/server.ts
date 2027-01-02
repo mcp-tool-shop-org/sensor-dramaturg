@@ -437,6 +437,7 @@ export function createSensorDramaturgServer(
           variantCount: z.number().int().min(2).max(4).optional(),
           personaIds: z.array(z.string().min(1)).min(1).max(4).optional(),
           canonBundle: CanonBundleSchema.optional(),
+          baseUpdatedAt: z.string().min(1).optional(),
         }),
         outputSchema: GenericOutputSchema,
         annotations: {
@@ -447,13 +448,14 @@ export function createSensorDramaturgServer(
           openWorldHint: cloudGen,
         },
       },
-      async ({ subgraph, goal, variantCount, personaIds, canonBundle }) => {
+      async ({ subgraph, goal, variantCount, personaIds, canonBundle, baseUpdatedAt }) => {
         try {
           const res = await pitchContrastiveVariants(subgraph, {
             goal,
             variantCount,
             personaIds,
             canonBundle: canonBundle as TasteCanonBundle | undefined,
+            baseUpdatedAt,
           });
           return okResponse({ ...res });
         } catch (err) {
@@ -581,6 +583,7 @@ export function createSensorDramaturgServer(
         castOverrides: z.record(z.string(), z.string()).optional(),
         baseTempoBpm: z.number().min(40).max(200).optional(),
         energyMultiplier: z.number().min(0.6).max(1.6).optional(),
+        baseUpdatedAt: z.string().min(1).optional(),
         shotBudgets: z
           .array(
             z.object({
@@ -603,12 +606,13 @@ export function createSensorDramaturgServer(
         openWorldHint: false,
       },
     },
-    async ({ subgraph, castOverrides, baseTempoBpm, energyMultiplier, shotBudgets }) => {
+    async ({ subgraph, castOverrides, baseTempoBpm, energyMultiplier, baseUpdatedAt, shotBudgets }) => {
       try {
         const res = generateDramaturgTableRead(subgraph, {
           castOverrides,
           baseTempoBpm,
           energyMultiplier,
+          baseUpdatedAt,
           shotBudgets,
         });
         return okResponse({ ...res });

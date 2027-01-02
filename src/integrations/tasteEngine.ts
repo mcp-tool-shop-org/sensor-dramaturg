@@ -407,7 +407,7 @@ export function applyPatchOperationsToShadowSubgraph(
             ...(op.fromFrameId ? { fromFrameId: op.fromFrameId } : {}),
             ...(op.toFrameId ? { toFrameId: op.toFrameId } : {}),
             ...(op.type ? { type: op.type } : {}),
-            ...(op.label !== undefined ? { label: op.label ?? undefined } : {}),
+            ...(op.label !== undefined ? { label: op.label } : {}),
           };
         }
         break;
