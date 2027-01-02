@@ -812,6 +812,41 @@ describe('@mcptoolshop/sensor-dramaturg v0.2.0 — 4-Provider, Nexus RRF, Voice 
     }
   });
 
+  it.each([1, 3])('keeps reaction cutaways local to a %i-second shot budget', (budgetSeconds) => {
+    const result = generateDramaturgTableRead({
+      projectId: 'weather-station',
+      domainId: 'screenplay',
+      canonicalBoardDigest: '1234567890abcdef',
+      focusFrameIds: ['forecast'],
+      frames: [{
+        frame: {
+          id: 'forecast', type: 'scene', title: 'Weather report', summary: 'A delayed launch.',
+          content: { dialogue: 'The storm is moving faster than expected. We need to wait until the wind drops before launching the balloon.' },
+        },
+      }],
+      connections: [],
+    }, {
+      shotBudgets: [{ frameId: 'forecast', shotId: 'launch', parentSequenceId: 'lab', budgetSeconds }],
+    });
+
+    expect(result.pacingOverruns).toHaveLength(1);
+    const split = result.pacingPatchProposal?.variants.find(v => v.variantId === 'var-jcut-reaction-split');
+    const hold = Math.max(24, budgetSeconds * 24 - 12);
+    const duration = Math.max(24, result.pacingOverruns[0]!.spokenFrames24 - hold);
+    expect(split?.operations).toContainEqual(expect.objectContaining({
+      op: 'add_frame',
+      frame: expect.objectContaining({
+        id: 'launchb', parentFrameId: 'lab', title: expect.stringContaining('Weather report'),
+        content: expect.objectContaining({
+          requiredAssets: [], durationFrames: duration,
+          implementationChecklist: [expect.stringContaining(`${hold}-frame primary hold`)],
+          testCriteria: [expect.stringContaining(`${duration}-frame cutaway`)],
+        }),
+      }),
+    }));
+    expect(JSON.stringify(split)).not.toMatch(/saltglass|warden|auditor|balustrade|frame 204|348 frames/i);
+  });
+
   it('proves 18/18 zero-collision approved Kokoro voices, 100k-char linear SSML scan, SHIP_LIMITS batching, dual-dialogue OTIO, C3 pacing patch, and Pre-BWS canon veto', async () => {
     // 1. 18/18 Zero-Collision Proof (12 Dramaturg Personas + 6 Sensor-Humor Voices = 18 unique approved IDs!)
     const dramaturgVoices = Object.values(DRAMATURG_PERSONAS).map(
