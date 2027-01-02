@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
+junit.xml
 site/.astro/
 site/dist/
 site/node_modules/
