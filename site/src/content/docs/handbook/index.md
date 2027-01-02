@@ -33,7 +33,7 @@ Sensor Dramaturg solves both by operating strictly **in memory** over bounded `I
 
 ## Next Steps
 
-- **[Getting Started](../getting-started/)** — Connect `@storyboard-os/mcp` and `@mcptoolshop/sensor-dramaturg` via `sensor-dramaturg compass` in Claude Desktop, Claude Code, Cursor, VS Code, or Tool Compass.
-- **[Vertical Personas](../personas/)** — Explore all 12 five-layer `dramaturg-voice/v1.0` character profiles, approved Kokoro/Piper voices, and Nexus spoiler seawalls.
-- **[Workflows & Usage](../usage/)** — Walk through Cross-Domain Nexus retrieval, causal-cone critique, Active BWS variant pitching, C2 inspector punch-ups, canon checks, and Voice Soundboard table reads.
-- **[MCP Tool Reference](../reference/)** — Full input/output schemas and dynamic 4-hint `ToolAnnotations` for all 11 tools.
+- **[Getting Started](./getting-started/)** — Connect `@storyboard-os/mcp` and `@mcptoolshop/sensor-dramaturg` via `sensor-dramaturg compass` in Claude Desktop, Claude Code, Cursor, VS Code, or Tool Compass.
+- **[Vertical Personas](./personas/)** — Explore all 12 five-layer `dramaturg-voice/v1.0` character profiles, approved Kokoro/Piper voices, and Nexus spoiler seawalls.
+- **[Workflows & Usage](./usage/)** — Walk through Cross-Domain Nexus retrieval, causal-cone critique, Active BWS variant pitching, C2 inspector punch-ups, canon checks, and Voice Soundboard table reads.
+- **[MCP Tool Reference](./reference/)** — Full input/output schemas and dynamic 4-hint `ToolAnnotations` for all 11 tools.

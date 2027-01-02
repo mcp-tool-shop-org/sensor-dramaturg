@@ -15,7 +15,6 @@ export default defineConfig({
       logo: {
         src: './src/assets/logo.png',
         alt: 'Sensor Dramaturg',
-        href: '/sensor-dramaturg/',
         replacesTitle: false,
       },
       disable404Route: true,

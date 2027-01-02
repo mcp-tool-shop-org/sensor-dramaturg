@@ -1,7 +1,7 @@
-import type { SiteConfig } from '@mcptoolshop/site-theme';
+import type { DefaultSiteConfig } from '@mcptoolshop/site-theme';
 import rootPkg from '../../package.json' with { type: 'json' };
 
-export const config: SiteConfig = {
+export const config: DefaultSiteConfig = {
   title: 'Sensor Dramaturg',
   description:
     'Evidence-grounded creative dramaturg MCP sidekick for Storyboard OS across RPG, Marketing, Cinematic, and Screenplay verticals — 12 personas, 11 C3-safe tools, Gemini 4 / Colab / Ollama providers, and SQLite+RRF Nexus.',
